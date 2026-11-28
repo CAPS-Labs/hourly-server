@@ -9,7 +9,7 @@ builds the app.
 ## Scope
 
 The volunteer's app is enrolled once per device and then holds a session. There
-are three ways in. A person with no account at all scans a join ticket in a room,
+are one screen with three inputs. A person with no account at all scans a join ticket in a room,
 registers themselves, and waits for approval on a session that reaches nothing
 until then (C9). A member with no session scans a sign-in ticket and waits for an
 administrator to let that device in (C9). A member with a working phone adds the
@@ -271,7 +271,7 @@ distinguishable without a tap. The administrator approves
 the row whose digits match the phone in front of them, and that is the only
 verification the flow has — the digits exist so the match is made against a screen
 in the room rather than against a name whoever holds the phone typed. Approve
-(`PATCH /v1/sign-in-requests/{id}`, `{"decision": "approve"}`) mints the session on
+(`PATCH /v1/access-requests/{id}`, `{"decision": "approve"}`) mints the session on
 that phone; the app must say "collecting on their phone" rather than implying the
 administrator received anything. Deny closes the request and the row leaves.
 
@@ -281,6 +281,31 @@ characters. It is the fallback for a phone that cannot scan, cannot sign in, or 
 not in the room — and it is the one action that always works, so it must never be
 buried.
 
+
+### Access requests, from the administrator's chair
+
+7.15 A section above the applications lists address-born requests: the address, the
+device label its owner typed, and how long it has waited. These rows carry no four
+digits, because there is no room in which to compare them (§16.49 rule 3).
+
+7.16 Three kinds, and approving means different things (§16.49 rule 4):
+
+| Row | Approving it |
+|---|---|
+| **New volunteer** | Authorises the registration. No membership exists yet; the row says the person will be asked to finish signing up |
+| **Member — new device** | Issues an enrolment grant, shown at once as a QR code and twelve characters: "read this to them, or let them scan it" |
+| **Returning member — removed 14 March** | Issues a rejoin grant, presented the same way, and the row spells out what it will create: a new active membership as a volunteer unless a role is chosen |
+
+7.17 Denying asks for no reason and tells the person only what 9.22 tells them; the
+row disappears.
+
+7.18 An address matching no member and no removal shows as "New volunteer", and a
+typo looks exactly like a newcomer. Say so once — "Check the address with them
+before approving" — rather than pretending the screen knows.
+
+7.19 A grant issued here stays readable from its row for its 48-hour life
+(§16.45), because a text message and a photograph of a screen are how it will
+actually travel, and nothing is emailed anywhere in this flow.
 
 ## C8 — Camera and permissions
 
@@ -386,7 +411,7 @@ worst version of this screen. The request token is held in the Keychain beside
 nothing else, so a relaunch resumes the wait; it is deleted the moment a session
 arrives, and it is never used for any other request.
 
-9.16 Collecting: poll `POST /v1/auth/sign-in-requests/{id}/session` on foreground
+9.16 Collecting: poll `POST /v1/auth/access-requests/{id}/session` on foreground
 and no faster than every 5 seconds. `202` means keep waiting and is not an error.
 `201` hands the body to the same token pipeline as any refresh (C5.1).
 `403 SIGN_IN_CLOSED` means denied, expired or swept: return to the sign-in screen
@@ -397,6 +422,44 @@ with
 (C3.4); no session offers a sign-in ticket if the person has an account here; no
 identity at all offers the join ticket. The app explains the difference in one
 sentence rather than asking the person to choose between names they do not know.
+
+### One screen: a scan, a code, or an address
+
+9.18 One screen, three inputs: the camera, a field labelled "Your code", and a field
+labelled "Your email" with a device label. A device that already holds a session
+goes straight to the home screen and never sees it. There is no password field, no
+"log in" button and no "forgot password" link, because there is no password
+(§16.45): a scan and a code are credentials, an address is a request.
+
+9.19 The address field answers the **same thing every time** — "We've asked your
+organiser to let you in." Never "no account found", never "you were removed",
+never "welcome back". The person is told nothing about what the server found,
+because the screen is public and that answer would be a roster (§16.49 rule 2).
+
+9.20 After the `202` the screen shows that sentence and a waiting state, and polls
+`GET /v1/auth/access-requests/{id}` when it comes to the foreground and every 60
+seconds while it is on screen. Nothing in the waiting state may imply that waiting
+is unusual; the design assumes an organiser will look later, not now.
+
+9.21 `204` means the organiser has decided, and there are exactly two
+continuations. Either "Enter the code your organiser gave you", with the code field
+focused — the same field from 9.18, twelve Crockford characters — or, for someone
+who has never been a member, the registration form: a name and nothing else, the
+address already held, submitting the request token to
+`POST /v1/auth/access-requests/{id}/register`, after which the phone is signed in.
+
+9.22 `403 SIGN_IN_CLOSED` reads as one message — "Your organiser couldn't let you
+in this time. Ask them in person." — with the same words for denied, expired and
+swept. The screen must not distinguish them and must not retry on its own; a new
+request is the person's choice, not an automatic one.
+
+9.23 The waiting state survives the app being killed. The request id and token are
+stored with the session material (§C4), so reopening the app returns to "waiting"
+rather than to a blank form that invites a second request.
+
+9.24 **No four digits appear on this path.** If this screen shows a match code it
+is the wrong screen: digits belong to the ticket path (9.15), where an
+administrator can compare them with a face, and to nothing else.
 
 ## C10 — Non-requirements
 
@@ -492,3 +555,20 @@ suite:
     old `removed` one, the session lands on the phone, and the identity, the old
     entries and their authors are untouched. Deny a second one and confirm nothing
     is created and the phone gets `403 SIGN_IN_CLOSED`.
+33. Type a stranger's address on the entry screen and note the exact response;
+    repeat with an active member's and a removed member's. All three are `202` with
+    identical bodies, and no digits appear on any of them (§16.49 rule 2).
+34. Approve the stranger's request: the phone shows the registration form, and
+    submitting it creates one active membership and signs the phone in — no second
+    approval, no pending state.
+35. Approve an active member's request: the roll shows a grant; redeeming it in the
+    code field signs the second device in and leaves the first session running.
+36. Approve a removed member's request and redeem the rejoin grant: exactly one new
+    active membership appears beside the removed one, and every old entry keeps its
+    author and its date.
+37. Deny a request: the phone gets `403 SIGN_IN_CLOSED` with the same words as an
+    expiry, and a second tap afterwards cannot resurrect the denied row.
+38. Request the same address twice while it is open: one roll row, and the phone
+    that tapped last is the one that can complete.
+39. Kill the app while waiting and relaunch it: the waiting state returns rather
+    than a blank form, and the poll resumes.

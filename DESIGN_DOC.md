@@ -1258,8 +1258,8 @@ status table (§16.46). **D-080** — two doors: a ticket carries a `purpose` of
 prefixes so the app routes before it sends; a sign-in ticket authorises a
 *request* rather than a session, answered `201` with a request token and a
 four-digit match code, approved by an administrator on the roll (`PATCH
-/v1/sign-in-requests/{id}`) and collected by the phone that asked (`POST
-/v1/auth/sign-in-requests/{id}/session`, `202` while pending, `201` with the
+/v1/access-requests/{id}`) and collected by the phone that asked (`POST
+/v1/auth/access-requests/{id}/session`, `202` while pending, `201` with the
 session once approved, `403 SIGN_IN_CLOSED` once denied or closed); every address
 that cannot sign in answers the same `409 SIGN_IN_UNAVAILABLE`, so the route is
 never a membership directory; device transfer through the existing self-serve
@@ -1267,13 +1267,20 @@ grant comes first, and a personal grant stays the administrator's fallback; the
 vocabulary gains `sign_in_requested` and `signed_in`, uniqueness reaches seven,
 and nothing about session lifetimes changed (§16.47). **D-081** — coming back
 after removal: a `removed` membership is no longer grouped with an unknown address,
-so a sign-in ticket accepts it as a `rejoin` request (`sign_in_requests.intent`),
+so a sign-in ticket accepts it as a `rejoin` request (`access_requests.intent`),
 approved on the roll with the removal date visible, creating a new active
 membership and the session in one transaction; an administrator may also rejoin
 from the member record with `POST /v1/memberships`, which refuses an anonymised
 identity; the role returns as `volunteer`, coordinator grants and assignments are
 not revived, and neither the history nor the audit trail is reattributed (§16.48).
-Gaps not yet raised by any
+**D-082** — one entry screen: scan, code and address together, where the address
+is a request that answers the same `202` whether the person is new, a member or
+removed; the kind is visible only on the administrator's roll, and approval hands
+over a credential rather than minting a session — an enrolment grant for a device,
+a rejoin grant for a returning member, and an authorised registration for a
+newcomer who fills the form afterwards and becomes active in one submission. Three
+unauthenticated routes are added and `sign_in_requests` becomes `access_requests`
+(§16.49). Gaps not yet raised by any
 section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until decided. The **D-032** row above is now answered: see D-041. This register should be reconciled with §§15–16 when the document is next consolidated. **Amended 28 November 2026 (D-078, §16.45):** D-004 is superseded — there is no self-registration — **and amended again 28 November 2026 (D-079, §16.46):** it exists in one shape, behind a join ticket, creating a pending membership and a session that reaches nothing — and D-005's credential is settled as an administrator-issued enrolment grant, so both rows read as history.
 
 ## 13. Outstanding decisions and recommended order
@@ -4341,10 +4348,19 @@ Each of those is a different failure of the same design, and each is cheap to pr
 
 **Rules.**
 
-1. **One credential type, one header.** Every route except `POST /v1/auth/enrol`, `POST /v1/auth/refresh`, `POST /v1/auth/join`, `GET /v1/join-tickets/{id}`, `POST /v1/auth/sign-in` and `POST /v1/auth/sign-in-requests/{id}/session` requires `Authorization: Bearer <access token>`. No route accepts a token in a query parameter, a body field or a cookie. The six unauthenticated routes are the ones that mint a token, or that carry a request to the point where one may be minted, or that serve the form which mints one: someone with no account cannot present a token in order to be admitted, and the join-ticket read answers with an organisation's name, its host and an expiry, so a registration screen can say where it is registering before an address is typed. That is the whole of the exception, so there is no third case to remember — including the session routes themselves, which are refreshed and then called like any other. **Amended 28 November 2026 (D-078, §16.45):** `POST /v1/auth/sign-in` is replaced by `POST /v1/auth/enrol`; the count stays two. **Amended 28 November 2026 (D-079, §16.46):**
+1. **One credential type, one header.** Every route except `POST /v1/auth/enrol`, `POST /v1/auth/refresh`, `POST /v1/auth/join`, `GET /v1/join-tickets/{id}`, `POST /v1/auth/sign-in`, `POST /v1/auth/access-requests`, `GET /v1/auth/access-requests/{id}`, `POST /v1/auth/access-requests/{id}/register` and `POST /v1/auth/access-requests/{id}/session` requires `Authorization: Bearer <access token>`. No route accepts a token in a query parameter, a body field or a cookie. The nine unauthenticated routes are the ones that mint a token, or that carry a request to the point where one may be minted, or that serve the form which mints one: someone with no account cannot present a token in order to be admitted, and the join-ticket read answers with an organisation's name, its host and an expiry, so a registration screen can say where it is registering before an address is typed. That is the whole of the exception, so there is no third case to remember — including the session routes themselves, which are refreshed and then called like any other. **Amended 28 November 2026 (D-078, §16.45):** `POST /v1/auth/sign-in` is replaced by `POST /v1/auth/enrol`; the count stays two. **Amended 28 November 2026 (D-079, §16.46):**
 the join-ticket pair joins them and the count is four; the read is the only
 unauthenticated route that returns a body which is neither a token nor an error,
-and it returns no personal data.
+and it returns no personal data. **Amended 28 November 2026 (D-080, §16.47):** the
+sign-in pair joins them and the count is six — the create route and the one that
+collects an approved session. **Amended 28 November 2026 (D-082, §16.49):** the
+entry screen adds a third way in and the count is nine. `POST
+/v1/auth/access-requests` takes an address, `GET /v1/auth/access-requests/{id}`
+polls it, and `POST /v1/auth/access-requests/{id}/register` completes a
+registration an administrator approved; the collector above is renamed from
+`access-requests` to `access-requests` and changes in nothing else. The poll is
+the second unauthenticated route returning a body that is neither a token nor an
+error, and it returns nothing about the person.
 2. **No cookie, therefore no CSRF, and no CORS.** The MVP has no browser client (§2.1). No response sets `Set-Cookie`, no route reads a cookie, and the API sends no `Access-Control-Allow-*` headers. A browser cannot use this API and is not meant to: without CORS headers, a page's scripted request is refused by the browser itself. A future web client is its own decision — cookie refresh, CSRF protection, an origin allowlist — additive to this one, not a dormant branch of it.
 3. **The access token is a signed JWT lasting 30 minutes**, carrying `sub` (user id), `sid` (session id), `iat` and `exp`, and **nothing about permission**: no role, no grant list, no projects. Authorization is re-evaluated per request from the database (§4.5), so a revoked grant or a changed role takes effect on the next call rather than whenever a token happens to expire.
 4. **The refresh token is opaque, single-use and rotating.** 32 random bytes, base64url, stored only as a SHA-256 hash. Every successful refresh mints a new access token *and* a new refresh token, and spends the old one. A refresh response is the only place a refresh token is ever issued.
@@ -7125,7 +7141,7 @@ and a rehearsed restore; seven performance indexes and seven uniqueness rules �
 | `users (lower(email))` **unique, partial** `WHERE anonymised_at IS NULL` | a real address is never blocked by an anonymised placeholder (D-052's accepted cost) | case-folded because the same address in two cases is one address; partial because the placeholder must be allowed to repeat |
 | `assignment_requests (volunteer_id, project_id)` **unique, partial** `WHERE status = 'pending'` | at most one pending request per person per project (§16.37 answer 7) | a double tap or a replayed queue must resolve to one request a coordinator can decide once; resolved rows stay outside the predicate so history accumulates |
 | `enrolment_grants (code_hash)` **unique** | redeeming an enrolment grant (§16.45, D-078) | the column holds an HMAC of a twelve-character code; without the rule two grants could collide and the second would be unredeemable, and because the unique index is also the lookup it needs no separate performance index |
-| `sign_in_requests (request_token_hash)` **unique** | the poll that collects a session, and nothing else (§16.47, D-080) | the token is a capability held by one phone for one request; two rows sharing a hash would mean one phone could collect another's session. Unique also makes the poll a lookup, so it adds no performance index |
+| `access_requests (request_token_hash)` **unique** | the poll that collects a session, and nothing else (§16.47, D-080; §16.49, D-082) | the token is a capability held by one phone for one request; two rows sharing a hash would mean one phone could collect another's session. Unique also makes the poll a lookup, so it adds no performance index |
 | `join_tickets (code_hash)` **unique** | opening a join ticket, and every scan of it (§16.46, D-079) | one ticket is one door, and two doors with the same hash would mean the second admits nobody. Being both the rule and the lookup, it is the sixth uniqueness rule and adds no performance index |
 
 **Amended 28 November 2026 (D-079, §16.46):** `join_tickets (code_hash)` is the
@@ -7133,7 +7149,9 @@ sixth uniqueness rule. The table above is thirteen rows; the performance count
 stays seven, because the new rule is the lookup and no other read of a ticket
 exists. **Amended 28 November 2026 (D-080, §16.47):** `sign_in_requests
 (request_token_hash)` is the seventh and the table is fourteen rows, still with
-seven performance indexes, for the same reason.
+seven performance indexes, for the same reason. **Amended 28 November 2026
+(D-082, §16.49):** `sign_in_requests` is renamed `access_requests`; the rename
+adds no rule and no index, so the inventory stays at seven and fourteen.
 
 11. **What is deliberately not indexed.** `hasConflict` and `conflicts`
     (§16.29) are computed by comparing pairs of rows; no column exists to
@@ -7513,8 +7531,13 @@ made by a migration, a console or a future route nobody has written yet.
 | `sessions` | as §16.23 sketched them | `user_id` foreign key `RESTRICT`; `revoked_at` as a tombstone; no membership check | a session outlives nothing and ends its own way; whether the membership is still active is a per-request check, not a column |
 | `enrolment_grants` | `id`, `user_id`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `consumed_at`, `attempt_count` | unique `code_hash`; both user columns foreign key `RESTRICT`; `expires_at > created_at`; `attempt_count` between 0 and 5 | the row is a credential in transit (§16.45, D-078), so the engine holds its shape: a hash cannot repeat, the window must run forwards, and a grant cannot claim more attempts than the five that void it. What it cannot hold — that redemption consumes the row exactly once, and that an expired grant is refused — belongs to the redeeming statement, which does both in one transaction |
 | `join_tickets` | `id`, `purpose`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `max_uses`, `used_count`, `revoked_at` | `purpose IN ('join','sign_in')`; unique `code_hash`; `issued_by_user_id` foreign key `RESTRICT`; `expires_at > created_at`; `max_uses` between 1 and 100; `used_count` between 0 and `max_uses`; `revoked_at` only ever set forwards | the row is a door, not a credential (§16.46, D-079): a hash cannot repeat, the window must run forwards, and the counter cannot claim more admissions than the headcount. What it cannot hold — that a use is counted in the statement that mints the person — belongs to the claim transaction |
-| `sign_in_requests` | `id`, `intent`, `ticket_id`, `user_id`, `request_token_hash`, `match_code`, `created_at`, `expires_at`, `decided_at`, `decided_by_user_id`, `decision` | `intent IN ('sign_in','rejoin')`; unique `request_token_hash`; `ticket_id` and `user_id` foreign key `RESTRICT`; `decision IN ('pending','approved','denied')`; `decided_at` and `decided_by_user_id` set together; `match_code` four digits | the row is a request, not a session (§16.47, D-080): the token names one phone, the match code names one row to a human, and a decision cannot be undated or attributed to nobody |
+| `access_requests` | `id`, `intent`, `ticket_id`, `user_id`, `email`, `device_label`, `request_token_hash`, `match_code`, `created_at`, `expires_at`, `decided_at`, `decided_by_user_id`, `decision` | `intent IN ('sign_in','rejoin','sign_up')`; unique `request_token_hash`; `ticket_id` and `user_id` foreign key `RESTRICT`; `decision IN ('pending','approved','denied')`; `decided_at` and `decided_by_user_id` set together; `match_code` four digits; `ticket_id` and `match_code` null together | the row is a request, not a session (§16.47, D-080; §16.49, D-082): the token names one phone, the match code names one row to a human **and exists exactly where there is a room to compare it in**, and a decision cannot be undated or attributed to nobody |
 
+**Amended 28 November 2026 (D-082, §16.49):** `sign_in_requests` is renamed
+`access_requests`, its `intent` gains `sign_up`, and it gains `email` and
+`device_label`; `ticket_id` and `match_code` become nullable and go null together,
+because a request born from an address has no door and no face to tie it to. The
+unique index on `request_token_hash` is unchanged, so the inventory is unchanged.
 **Amended 28 November 2026 (D-080, §16.47):** `join_tickets` gains `purpose` and
 `sign_in_requests` joins the table. The purpose is a column rather than a second
 table because every other property of a ticket — window, headcount, hash,
@@ -8168,14 +8191,18 @@ everything else is fixed by the software.
     the address for the person to register again. Neither class is configurable,
     neither carries the record, and both are deleted by the sweep §16.40 runs.
 
-13. **A sign-in request lives no longer than its ticket.** It is deleted when
-    it is denied, when the ticket that admitted it closes, and when the ticket is
-    swept (§16.40 rule 4's ticket predicate), in that order of likelihood. A
-    request that is approved and collected is deleted as soon as its token is
-    spent, because the session it produced is now a row of its own. The token is
-    stored only as a hash and dies with the request; the audit keeps
-    `sign_in_requested` and `signed_in`, which is the whole of what should
-    outlive either.
+13. **A request lives no longer than what admitted it.** A ticket-born request is
+    deleted when it is denied, when the ticket that admitted it closes, and when
+    the ticket is swept (§16.40 rule 4's ticket predicate), in that order of
+    likelihood; approved and collected, it is deleted as soon as its token is
+    spent, because the session it produced is now a row of its own. An
+    address-born request (§16.49) has no ticket, so it lives 48 hours — the
+    enrolment grant's window, because the wait is the same wait — and is deleted
+    by the sweep when it expires; a decided one is deleted a day after the
+    decision, because the audit keeps the decision and the grant is a row of its
+    own. Either way the token is stored only as a hash and dies with the request;
+    the audit keeps `sign_in_requested` and the decision that followed, which is
+    the whole of what should outlive it.
 
 **Accepted costs.**
 
@@ -9283,6 +9310,11 @@ device, one use.**
    administrator's identity would enrol every volunteer as its issuer, which is
    the one thing Tailscale's auth keys warn about. `user_id` is `RESTRICT`
    like every other foreign key, and erasure destroys any live grant (§16.19).
+   **Amended 28 November 2026 (D-082, §16.49):** a grant may also be issued for an
+   identity whose membership was removed — a rejoin grant — and redeeming it
+   creates the active membership in the same transaction that mints the session,
+   so the one membership a rejoin produces is written by the act that admits the
+   device (§16.49 rule 4).
 2. **One token, two presentations.** Twelve characters of Crockford base32 —
    60 bits — written in three groups of four (`K7M2-QX4B-9RTD`). The alphabet
    omits I, L, O and U, input is case-insensitive and normalises the classic
@@ -9764,7 +9796,7 @@ for her and read out twelve characters.
 
 3. **A sign-in ticket authorises a request, never a session.**
    `POST /v1/auth/sign-in` takes `{ticket, email, deviceLabel}` and answers `201`
-   with `Location: /v1/auth/sign-in-requests/{id}` and
+   with `Location: /v1/auth/access-requests/{id}` and
    `{requestToken, matchCode, expiresAt}`. No token pair is minted here. The route
    is unauthenticated because the person has no session — that is the problem it
    exists to solve — and it is the second route in the API that returns a body
@@ -9792,11 +9824,11 @@ for her and read out twelve characters.
    administrator approving the wrong row in a queue of twenty.
 
 6. **Approval is the administrator's act; the session arrives at the phone that
-   asked.** `PATCH /v1/sign-in-requests/{id}` takes `{ "decision": "approve" }` or
+   asked.** `PATCH /v1/access-requests/{id}` takes `{ "decision": "approve" }` or
    `{ "decision": "deny" }`, one call per request, on the same roll as §16.46's
    applications. On a `rejoin` request it creates the membership as well (§16.48
    rule 4), because the administrator's tap is the approval in both cases. The volunteer's app collects with
-   `POST /v1/auth/sign-in-requests/{id}/session` and `{requestToken}`: `202` while
+   `POST /v1/auth/access-requests/{id}/session` and `{requestToken}`: `202` while
    pending, `201` with D-056's session body once approved, `403 SIGN_IN_CLOSED`
    once denied, expired or swept. The token is spent by the successful answer, so
    a poll may be retried as often as the network requires and still produce
@@ -9826,8 +9858,11 @@ for her and read out twelve characters.
 10. **What the app offers depends on what it holds.** A live session offers
     transfer (rule 8); no session but a known identity offers a sign-in ticket
     (rule 6), including an identity whose membership was removed (§16.48); no
-    identity at all offers a join ticket (§16.46). The order is not a
-    preference. Offering a join ticket to a member produces the duplicate
+    identity at all offers a join ticket (§16.46). **Amended 28 November 2026
+    (D-082, §16.49):** the same screen also offers an address, which is the one
+    input that needs no credential and no room, and it is offered last because it
+    is the slowest — an administrator must look at it (§16.49 rule 3). The order
+    is not a preference. Offering a join ticket to a member produces the duplicate
     application rule 11 of §16.46 exists to refuse, and offering a grant to a
     newcomer mints a credential for an account that does not exist.
 
@@ -9867,7 +9902,7 @@ Content-Type: application/json
 ```
 
 ```http
-POST /v1/auth/sign-in-requests/{id}/session HTTP/1.1
+POST /v1/auth/access-requests/{id}/session HTTP/1.1
 Content-Type: application/json
 
 { "requestToken": "..." }
@@ -9948,7 +9983,11 @@ audit trail — and nothing in the design can give him a session.
    otherwise the same row: the same four digits, the same single-use request
    token, the same expiry as the ticket. The response is the same `201` with the
    same shape plus `intent`, so the phone can say "we found your old membership"
-   instead of "waiting to be let in".
+   instead of "waiting to be let in". **Amended 28 November 2026 (D-082,
+   §16.49):** a rejoin asked for by an address rather than at the door is answered
+   the same way and changes nothing here until approval, which issues a rejoin
+   grant instead of creating the membership itself, because there is no room in
+   which to compare digits (§16.49 rule 4).
 
 3. **The roll says which is which, because the acts differ.** A `sign_in` row
    gives an existing member a new device. A `rejoin` row gives a removed person a
@@ -10064,6 +10103,212 @@ grouped `removed` with `unknown`, and amends §16.47 rules 4, 6 and 10, §16.46 
 with `intent`. It adds one authenticated route and no unauthenticated one, no
 code, no audit action and no notification type, so every count in §16.36 rule 10
 and §16.34 rule 8 stays where D-080 left it.
+
+------------------------------------------------------------------------
+## 16.49 One screen, three inputs, one answer
+
+**Confirmed decision (D-082) — 28 November 2026.**
+
+Three doors, two credentials and a member record are not a screen. A person
+standing in front of the app knows one thing — they want in — and everything the
+record built to admit them is currently something they have to know before they
+can say it: which slide is theirs, whether they hold a code, whether they were ever
+here. §16.47 rule 10 answered that with an order of offers, which is honest and
+still assumes the person can classify themselves. This decision assumes they
+cannot, and puts the scan, the code and the address on one screen.
+
+The second half is the harder one. An address typed into a public screen either
+tells the truth about the person — this one is a member, that one was removed, that
+one is new — or it tells nothing, and the route answers the same way whichever is
+true. Only the second is acceptable on an unauthenticated screen in a room whose
+roster is its members' privacy, and it means the person is told nothing until an
+administrator has looked.
+
+**Rules.**
+
+1. **The entry screen has three inputs and no fourth.** A scan, a twelve-character
+   code, and an address with a device label. A device that already holds a session
+   skips the screen entirely. There is no "log in" and no password field, because
+   there is no password (§16.45, D-078): a scan and a code are credentials, an
+   address is a request, and the screen's copy must not pretend the third is one of
+   the first two.
+
+2. **An address is a request, and the answer is the same in every case.**
+   `POST /v1/auth/access-requests` takes `{email, deviceLabel}` and answers `202
+   Accepted` with `{requestId, requestToken, expiresAt}` whether the address is
+   unknown, held by an active member, or held by a removed one. Same status, same
+   body, same timing class. The route is unauthenticated, which is the whole
+   reason: an answer that differed would be a roster of who volunteered here and
+   who was removed, enumerable by anyone with a text field and a loop. §16.47 rule
+   4 narrowed that leak; this makes it total.
+
+3. **The kind is decided on the roll, and nowhere else.** The administrator's queue
+   shows three sorts of row — *new volunteer*, *member needing a device*,
+   *returning member* — each with the address, the device label its owner typed,
+   and how long it has waited. There are no four digits on these rows, and that is
+   deliberate: a match code exists to tie one row to one face at the door (§16.47
+   rule 5), and a request that arrived by address has no door.
+
+4. **Approval hands over a credential; it never mints a session.** This is the rule
+   that makes the screen safe, and a correction to the shape first sketched for
+   this decision. Nothing binds an address-born request to the person in front of
+   the administrator; if approval minted a session collectable with the request
+   token, then anyone who knew a member's address could request it and take the
+   session the moment it was approved. So the three kinds approve differently, and
+   none of them hands a session to whoever holds the token:
+
+   - **New volunteer** — approval authorises the registration. The phone's poll
+     turns to `204`, the form opens, and submitting it creates the person, the
+     membership and the session (rule 6).
+   - **Member needing a device** — approval issues an ordinary enrolment grant for
+     that person (§16.45 rule 7), shown on the roll as a QR code and as twelve
+     characters. The person redeems it in the code field they are already looking
+     at. The session travels on the credential an administrator handed over, never
+     on the request token.
+   - **Returning member** — approval issues a **rejoin grant**: a single-use grant
+     bound to the removed identity, and redeeming it creates the active membership
+     in the same transaction that mints the session (§16.45 rule 1 as amended,
+     §16.48 rule 4).
+
+5. **Denial and expiry are one answer, and it is not the request's.** While the row
+   is undecided the poll is `202`. A denial, an expiry and a swept row all answer
+   `403 SIGN_IN_CLOSED` — the code the ticket path already uses for the same three
+   facts — and the screen says the organiser could not let them in this time.
+   Approval answers `204 No Content`: the request is finished, and what follows is
+   either "enter the code you were given" or the form. Nothing at creation time
+   differs, which is what rule 2 bought.
+
+6. **A new volunteer registers after approval, not before.** The form asks for a
+   name and nothing the request already holds; `POST
+   /v1/auth/access-requests/{id}/register` with the request token creates the
+   `users` row, an **active** `memberships` row and the session in one transaction,
+   and spends the token. The administrator's approval *is* the membership approval,
+   so there is no second pending state and no second tap. This inverts D-079's
+   order for this door and leaves the ticket door exactly as it was, because there
+   the administrator has not seen the person at all before the form exists, and
+   here they have seen the address and said yes.
+
+7. **The request lives as long as the grant it will become.** 48 hours, the
+   enrolment grant's window (§16.45 rule 1), because the wait is the same wait: an
+   administrator looks when they look. An undecided request is deleted at 48 hours,
+   a decided one a day after the decision, and the token is stored only as a hash
+   (§16.39 rule 13). An approval that arrives after the window finds no row and
+   answers `404`, which is the honest end of a request nobody answered.
+
+8. **A repeat tap is not a second request.** While a request for that address is
+   open, the route answers the same `202` and replaces the request token, so the
+   phone that tapped last is the phone that can complete, and the roll does not
+   grow a row per impatient tap. That is a service rule, not an index: the
+   uniqueness inventory has no business holding it, and D-053's per-address bucket
+   runs before the lookup, so a scripted enumeration meets `429` long before it
+   reaches the queue.
+
+9. **The scan and the code are unchanged by any of this.** `hourly-join:1` and
+   `hourly-signin:1` still route by payload prefix (§16.47 rule 2), and the twelve
+   characters still redeem at `POST /v1/auth/enrol` (§16.45). The screen holds all
+   three inputs and offers the two credentials first because they cost nobody a
+   wait; nothing about either credential is re-decided here.
+
+10. **One table, generalised, not a second one.** `sign_in_requests` becomes
+    `access_requests`: `intent` gains `sign_up`, `email` and `device_label` join
+    it, and `ticket_id` and `match_code` become nullable and go null together,
+    because a request born from an address has no ticket and no face. One queue,
+    one approval route (`PATCH /v1/access-requests/{id}`), one deletion rule. A
+    second table was rejected for the reason §16.47 rule 1 gives: every property
+    but two is shared, and the first column added to one of them drifts.
+
+11. **What a ticket-born request does is untouched.** A `sign_in` request collected
+    by the phone still mints the session there (§16.47 rule 6), a `rejoin` from a
+    ticket still creates the membership and the session in one transaction (§16.48
+    rule 4), and the digits still tie the row to the person standing there. The
+    email path is the slower, safer sibling of the same row, not a replacement.
+
+12. **No new code, no new action, no notification, nothing emailed.** The decision
+    writes `approved` or `rejected`, a grant writes `enrolment_issued`, a
+    registration writes `created` and `signed_in`, and the ticket path keeps
+    `sign_in_requested` and `signed_in` — every one already in §16.34 rule 8's
+    vocabulary of twenty. The person is holding the phone (§16.46 rule 12), and the
+    instance still has no outbound channel (§15).
+
+**The shapes.**
+
+```http
+POST /v1/auth/access-requests HTTP/1.1
+Content-Type: application/json
+
+{ "email": "marcus@example.org", "deviceLabel": "iPhone 13 — Marcus" }
+```
+
+```json
+{
+  "request": {
+    "id": "...",
+    "requestToken": "...",
+    "expiresAt": "2026-11-30T20:30:00Z"
+  }
+}
+```
+
+The same `202` and the same body for an address nobody has used, an address whose
+membership is live, and an address whose membership was removed.
+
+```http
+GET /v1/auth/access-requests/{id} HTTP/1.1
+
+202 Accepted          undecided
+204 No Content        decided in the person's favour
+403 SIGN_IN_CLOSED    denied, expired or swept
+```
+
+```http
+POST /v1/auth/access-requests/{id}/register HTTP/1.1
+Content-Type: application/json
+
+{ "name": "Marcus Oyelaran", "requestToken": "..." }
+```
+
+**Accepted costs.**
+
+- **A member's address tap ends in a code, not a session.** The screen promises
+  nothing, but the person hopes for what the person at the door gets, and what they
+  receive is "your organiser will send you a code". If nobody is awake, that is
+  tomorrow. The ticket stays the fast path precisely because it is the one that
+  costs a human nothing.
+- **Anyone can put a row on the roll for someone else's address.** They learn
+  nothing (rule 2) and gain nothing (rule 4), but they can waste an administrator's
+  attention and make a member's name appear in a queue they never joined. The
+  bucket and rule 8 bound the volume; they do not make it impossible, and the record
+  should not pretend otherwise.
+- **A new volunteer's account is created by whoever holds the token after
+  approval.** Someone who requested with a victim's address could complete a
+  registration in that name first. Nothing is stolen — a new identity holds no
+  history — but the address is then taken, and the answer is an administrator
+  deleting the row (§16.46 rule 3), not a defence here.
+- **The roll grows a decision it cannot verify.** Reading a device label somebody
+  typed and concluding that `marcus@example.org` is Marcus is a social act with no
+  evidence behind it, and the queue will sometimes be wrong.
+- **Two orders now lead to a membership.** Ticket → form → pending → approved, and
+  address → approved → form → active. Each is right for its door, and the difference
+  is a paragraph every future reader of §16.46 and this section has to get through.
+
+**Left open.** Whether an approval should keep the request open so a second device
+can redeem the same grant, which rule 7 refuses by ending the row; whether a new
+volunteer's form should leave the membership `pending` so the administrator sees the
+name before the membership exists, restoring one order at the cost of two looks;
+whether the request should carry the role the organiser intends; whether an
+administrator should retype the address to confirm it, the only second check this
+path could have; and how the roll should present an address that matches neither a
+member nor a removal — today it is a *new volunteer*, and a typo is
+indistinguishable from a newcomer.
+
+**Resolves and amends.** It takes the third input §16.47 rule 10 left out, adds
+three unauthenticated routes and renames the fourth (§16.23 rule 1: six to nine),
+renames and generalises `sign_in_requests` (§16.37; §16.36 rule 10's inventory
+unchanged), lets a grant be issued for a removed identity with redemption creating
+the membership (§16.45 rule 1), extends an address-born request's life to the
+grant's window (§16.39 rule 13), and notes the email form of a rejoin in §16.48
+rule 2. No code, action, notification type or index is added, so the counts in
+§16.34 rule 8, §16.36 rule 10 and §16.35 stay where they were.
 
 ------------------------------------------------------------------------
 # 17. Decision backlog: gaps not yet raised
