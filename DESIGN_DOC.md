@@ -7141,7 +7141,7 @@ and a rehearsed restore; seven performance indexes and seven uniqueness rules �
 | `users (lower(email))` **unique, partial** `WHERE anonymised_at IS NULL` | a real address is never blocked by an anonymised placeholder (D-052's accepted cost) | case-folded because the same address in two cases is one address; partial because the placeholder must be allowed to repeat |
 | `assignment_requests (volunteer_id, project_id)` **unique, partial** `WHERE status = 'pending'` | at most one pending request per person per project (§16.37 answer 7) | a double tap or a replayed queue must resolve to one request a coordinator can decide once; resolved rows stay outside the predicate so history accumulates |
 | `enrolment_grants (code_hash)` **unique** | redeeming an enrolment grant (§16.45, D-078) | the column holds an HMAC of a twelve-character code; without the rule two grants could collide and the second would be unredeemable, and because the unique index is also the lookup it needs no separate performance index |
-| `access_requests (request_token_hash)` **unique** | the poll that collects a session, and nothing else (§16.47, D-080; §16.49, D-082) | the token is a capability held by one phone for one request; two rows sharing a hash would mean one phone could collect another's session. Unique also makes the poll a lookup, so it adds no performance index |
+| `access_requests (request_token_hash)` **unique** | both lookups of a request — the status poll and the session collector — and nothing else (§16.47, D-080; §16.49, D-082) | the token is a capability held by one phone for one request; two rows sharing a hash would mean one phone could collect another's session. Unique also makes the poll and the collector lookups, so neither adds a performance index: `GET /v1/auth/access-requests/{id}` and `POST /v1/auth/access-requests/{id}/session` read the same row by the same path |
 | `join_tickets (code_hash)` **unique** | opening a join ticket, and every scan of it (§16.46, D-079) | one ticket is one door, and two doors with the same hash would mean the second admits nobody. Being both the rule and the lookup, it is the sixth uniqueness rule and adds no performance index |
 
 **Amended 28 November 2026 (D-079, §16.46):** `join_tickets (code_hash)` is the
@@ -7150,6 +7150,9 @@ stays seven, because the new rule is the lookup and no other read of a ticket
 exists. **Amended 28 November 2026 (D-080, §16.47):** `sign_in_requests
 (request_token_hash)` is the seventh and the table is fourteen rows, still with
 seven performance indexes, for the same reason. **Amended 28 November 2026
+    (D-082, §16.49):** that index is now the lookup for two calls, not one — the
+    status poll and the session collector of the same request — so the two calls read
+    one row by one path and the inventory does not move. **Amended 28 November 2026
 (D-082, §16.49):** `sign_in_requests` is renamed `access_requests`; the rename
 adds no rule and no index, so the inventory stays at seven and fourteen.
 

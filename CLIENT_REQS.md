@@ -389,77 +389,47 @@ states the headcount and the expiry on the screen, as C3.3 requires of a grant.
 
 ### The sign-in ticket
 
-The same camera, a different door (§16.47). The app chooses by payload prefix
-before it sends anything: `hourly-join:1` opens registration, `hourly-signin:1`
-opens sign-in. It must never probe an address to decide which screen to show.
+The same camera, the same screen, a different door (§16.47). The app chooses by
+payload prefix before it sends anything: `hourly-join:1` opens registration,
+`hourly-signin:1` signs a device in. It must never probe an address to decide which
+screen to show.
 
-9.13 The sign-in screen asks for the address and a device label, and **not** a
-display name: the identity already has one, and inviting a stranger to type one
-would suggest they were setting it.
+9.13 **The entry screen owns the address field** (9.18–9.24). A scanned sign-in
+ticket fills that same field; with a ticket it is submitted to
+`POST /v1/auth/sign-in`, without one to `POST /v1/auth/access-requests`. There is no
+second screen and no second address field, and the app must not render the field
+twice when a ticket is already held.
 
-9.14 `409 SIGN_IN_UNAVAILABLE` reads as one message — "No membership here matches
-that address. Ask your coordinator, or scan the join code if you are new." It must
-not reveal whether the address exists, must not offer address suggestions, and
-must not auto-retry: a wrong guess and a non-member look identical on purpose.
+9.14 With a ticket the screen asks only for the address and a device label, and
+**not** a display name: the identity already has one, and inviting a stranger to
+type one would suggest they were setting it.
 
-9.15 The waiting state shows the four digits large, "show this to the person
-helping you", and the expiry. When the response carries `intent: "rejoin"` it also
-says what was found — "we found your old membership; Nadia can let you back in" —
-and shows the removal date the server returned. A rejoin must never look like a
-first registration, because the person is not new and being told they are is the
-worst version of this screen. The request token is held in the Keychain beside
-nothing else, so a relaunch resumes the wait; it is deleted the moment a session
-arrives, and it is never used for any other request.
+9.15 `409 SIGN_IN_UNAVAILABLE` belongs to the **ticket path only** — an address
+submitted *with* a scanned ticket. It reads as one message — "No membership here
+matches that address. Ask your coordinator, or scan the join code if you are new."
+— and must not reveal whether the address exists, offer suggestions or auto-retry.
+The address-only path never produces it: that route answers the same `202` for
+every address (9.19), so showing this message there would be the leak the uniform
+answer exists to prevent.
 
-9.16 Collecting: poll `POST /v1/auth/access-requests/{id}/session` on foreground
-and no faster than every 5 seconds. `202` means keep waiting and is not an error.
-`201` hands the body to the same token pipeline as any refresh (C5.1).
-`403 SIGN_IN_CLOSED` means denied, expired or swept: return to the sign-in screen
-with
-"they could not let this phone in — ask for a code", which is 7.14's path.
+9.16 The ticket path's waiting state shows the four digits large, "show this to the
+person helping you", and the expiry. When the response carries `intent: "rejoin"`
+it also says what was found — "we found your old membership; Nadia can let you back
+in" — and shows the removal date. A rejoin must never look like a first
+registration. The request token is held in the Keychain beside nothing else, so a
+relaunch resumes the wait; it is deleted the moment a session arrives and is never
+used for any other request.
 
-9.17 The order of offers is fixed (§16.47 rule 10): a live session offers transfer
-(C3.4); no session offers a sign-in ticket if the person has an account here; no
-identity at all offers the join ticket. The app explains the difference in one
-sentence rather than asking the person to choose between names they do not know.
-
-### One screen: a scan, a code, or an address
-
-9.18 One screen, three inputs: the camera, a field labelled "Your code", and a field
-labelled "Your email" with a device label. A device that already holds a session
-goes straight to the home screen and never sees it. There is no password field, no
-"log in" button and no "forgot password" link, because there is no password
-(§16.45): a scan and a code are credentials, an address is a request.
-
-9.19 The address field answers the **same thing every time** — "We've asked your
-organiser to let you in." Never "no account found", never "you were removed",
-never "welcome back". The person is told nothing about what the server found,
-because the screen is public and that answer would be a roster (§16.49 rule 2).
-
-9.20 After the `202` the screen shows that sentence and a waiting state, and polls
-`GET /v1/auth/access-requests/{id}` when it comes to the foreground and every 60
-seconds while it is on screen. Nothing in the waiting state may imply that waiting
-is unusual; the design assumes an organiser will look later, not now.
-
-9.21 `204` means the organiser has decided, and there are exactly two
-continuations. Either "Enter the code your organiser gave you", with the code field
-focused — the same field from 9.18, twelve Crockford characters — or, for someone
-who has never been a member, the registration form: a name and nothing else, the
-address already held, submitting the request token to
-`POST /v1/auth/access-requests/{id}/register`, after which the phone is signed in.
-
-9.22 `403 SIGN_IN_CLOSED` reads as one message — "Your organiser couldn't let you
-in this time. Ask them in person." — with the same words for denied, expired and
-swept. The screen must not distinguish them and must not retry on its own; a new
-request is the person's choice, not an automatic one.
-
-9.23 The waiting state survives the app being killed. The request id and token are
-stored with the session material (§C4), so reopening the app returns to "waiting"
-rather than to a blank form that invites a second request.
-
-9.24 **No four digits appear on this path.** If this screen shows a match code it
-is the wrong screen: digits belong to the ticket path (9.15), where an
-administrator can compare them with a face, and to nothing else.
+9.17 Collecting a ticket-path session: poll
+`POST /v1/auth/access-requests/{id}/session` on foreground and no faster than
+every 5 seconds. `202` means keep waiting and is not an error; `201` hands the body to the
+same token pipeline as any refresh (C5.1); `403 SIGN_IN_CLOSED` means denied,
+expired or swept — return to the entry screen with "they could not let this phone
+in — ask for a code", which is 7.14's path. The order of the inputs is fixed
+(§16.47 rule 10 as amended by D-082): a live session offers transfer and no screen
+at all, a scanned ticket offers its door, a code redeems, and the address alone
+comes last — it is the only input that needs a person to look, and the only one
+that may wait a day.
 
 ## C10 — Non-requirements
 
