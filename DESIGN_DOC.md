@@ -1300,7 +1300,7 @@ release that speaks the successor, announced in `Deprecation` and `Sunset` heade
 `Hourly-API-Version` on every response and before a credential is spent, and afterwards
 answering `410 API_VERSION_RETIRED` with the supported versions on every path before
 authentication; a client keeps its offline queue across the update, and one code keeps
-one meaning across versions (§16.50). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
+one meaning across versions (§16.50). **D-086** — the removal act: `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership rather than a `204` because the row survives, idempotent by outcome so a lost response is not retried for ever, `409 LAST_ADMINISTRATOR` when the act would leave no active administrator (the count rather than the actor, including one performed on oneself), and one transaction that ends the membership, every open coordinator grant, every active assignment with D-084's columns and every pending assignment request with D-085's `cancelled` — assignments being the record the earlier effects had left out, which would otherwise have kept a removed person's dates eligible and revived them on a rejoin; sessions stop through D-056's per-request check rather than a write, no notification is written because the recipient can no longer authenticate, and one `revoked` row against the user is the record (§16.53). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
 section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until decided. The **D-032** row above is now answered: see D-041. This register should be reconciled with §§15–16 when the document is next consolidated. **Amended 28 November 2026 (D-078, §16.45):** D-004 is superseded — there is no self-registration — **and amended again 28 November 2026 (D-079, §16.46):** it exists in one shape, behind a join ticket, creating a pending membership and a session that reaches nothing — and D-005's credential is settled as an administrator-issued enrolment grant, so both rows read as history.
 
 ## 13. Outstanding decisions and recommended order
@@ -1750,9 +1750,9 @@ Membership suspension will not be implemented in the MVP. It may be considered f
 
 ### 15.2.2 Membership revocation
 
-**Status: Under consideration.**
+**Status: settled 29 November 2026 — the act is §16.53 (D-086); the proposed behaviour below reads as history.**
 
-**Amended 27 November 2026 (§16.37, D-070):** a revoked membership takes the status `removed`, which retains the row and ends its grants (D-052). The proposed behaviour and the open questions below are unchanged.
+**Amended 27 November 2026 (§16.37, D-070):** a revoked membership takes the status `removed`, which retains the row and ends its grants (D-052). **Settled 29 November 2026 (§16.53, D-086):** the act is `POST /v1/memberships/{id}/removal`, administrator only, and it ends the membership, its grants, its assignments and its pending requests in one transaction. The four open questions below are answered there: the timer is moot (D-048), nothing is restored (D-081), an offline write fails authorization when it syncs, and the requests are cancelled (D-085).
 
 The following behavior has been proposed but has not been accepted:
 
@@ -2331,9 +2331,9 @@ The following items remain unresolved. They should be addressed before or during
 
 **Flags (28 November 2026):** every still-open item below now carries the flag §17 defines — *Contract*, *Feature*, *Launch* or *Implementation* — so this list states what blocks drafting rather than leaving it to be inferred from the prose. A numbered item with no flag is settled, and says by which decision.
 
-**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. They are items 18, 23 and 24. Item 29 also carries the flag, but it is the drafting work itself rather than a gap in front of it.
+**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. They are items 23 and 24. Item 29 also carries the flag, but it is the drafting work itself rather than a gap in front of it.
 
-**Re-checked against D-077–D-082 (29 November 2026).** That re-check removed no item: those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17 and 24 are untouched by D-077–D-082 and stand as written. **Since that re-check (29 November 2026):** three items have left the gate list — D-083 (§16.50) decides item 31's Contract half, so the gates fell to five; D-084 (§16.51) decides item 17, so they are four; and D-085 (§16.52) decides item 16, so they are three. Item 31 stays open only for its `Launch` half, which does not gate drafting; items 16 and 17 are settled whole.
+**Re-checked against D-077–D-082 (29 November 2026).** That re-check removed no item: those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17 and 24 are untouched by D-077–D-082 and stand as written. **Since that re-check (29 November 2026):** four items have left the gate list — D-083 (§16.50) decides item 31's Contract half, so the gates fell to five; D-084 (§16.51) decides item 17, so they are four; D-085 (§16.52) decides item 16, so they are three; and D-086 (§16.53) decides item 18, so they are two. Item 31 stays open only for its `Launch` half, which does not gate drafting; items 16, 17 and 18 are settled whole.
 
 ### Priority 1 — Time-entry lifecycle and approval
 
@@ -2386,7 +2386,7 @@ The following items remain unresolved. They should be addressed before or during
 15. ~~Finalize whether volunteer and coordinator assignments use a generalized resource or separate resources.~~ **Resolved 27 November 2026 — a coordinator is a `project_coordinators` grant and never an assignment type, so there is no generalized assignment resource to design (§16.37, D-070).**
 16. ~~**Contract** (for the requests; the entry half is settled).**~~ **Entry half settled 26 November 2026 (§16.32, D-065 rule 13):** departure changes nothing about a time entry — a pending entry stays pending and reviewable by the project's remaining coordinators and its administrators, an approved entry stays approved, and nothing is reassigned, auto-approved or auto-rejected when an assignment ends. **Request half settled 29 November 2026 (§16.52, D-085):** a project departure cancels no request, a membership ending cancels every pending one in the transaction that ends it, and the fifth status `cancelled` names the act's actor, not the volunteer.
 17. ~~**Contract.** Finalize timestamp and timezone semantics for assignment boundaries.~~ **Resolved 29 November 2026 (§16.51, D-084):** an assignment's interval is two instants plus the organisation-zone dates they fell on, written once and never recomputed; the end instant is whatever the ending act writes, and eligibility compares the entry's frozen work date to those frozen dates — date-level at the start, and for a timestamped entry its end instant against the boundary within D-057's five-minute tolerance — while a duration-only entry may use the whole boundary date, the inclusive date §5.5's owner chose. §16.37's deferral of the interval's column types is closed with it.
-18. **Contract.** Decide the membership-revocation rules and whether revoked memberships may be restored. **Vocabulary settled 27 November 2026 — a membership's status is `active`, `inactive` or `removed` (§16.37, D-070). Restoration answered 28 November 2026 (§16.48, D-081): nothing is restored — a removed person may rejoin, and the rejoin writes a new membership with the role an administrator gives it, never the old one. The revocation rules themselves remain open, which is what this item still carries. **Narrowed 29 November 2026:** the *effects* are settled — `removed` is a status that keeps the row, closes the role, ends every coordinator grant and makes the sessions unusable (§16.37 answer 1, D-070; D-051; §16.48 rule 7) — and what is missing is the *act*: who may remove an active membership and by what route. §16.46 rule 7 makes `DELETE /v1/memberships/{id}` pending-only and calls ending an active membership a departure, but no decision gives that departure a route or an authority, and `inactive` has no route either (§16.37, accepted costs).**
+18. ~~**Contract.** Decide the membership-revocation rules and whether revoked memberships may be restored.~~ **Vocabulary settled 27 November 2026 — a membership's status is `active`, `inactive` or `removed` (§16.37, D-070). Restoration answered 28 November 2026 (§16.48, D-081):** nothing is restored — a removed person may rejoin, and the rejoin writes a new membership with the role an administrator gives it, never the old one. **Act resolved 29 November 2026 (§16.53, D-086):** `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership, idempotent by outcome, `409 LAST_ADMINISTRATOR` when it would leave none, and one transaction that ends the membership, its grants, its assignments and its pending requests. `inactive` still has no route, because suspension is deferred (§15.2.1).
 
 ### Priority 4 — Entry deletion and operational details
 
@@ -2599,7 +2599,7 @@ Errors use the envelope already illustrated in §10.5, now confirmed as the cont
 | `401` | `UNAUTHENTICATED` | Missing, malformed or expired credentials, a revoked or ended session, and a reused refresh token — all indistinguishable (§16.23, D-056) |
 | `403` | `FORBIDDEN` (with field codes), `MEMBERSHIP_PENDING`, `JOIN_CLOSED`, `SIGN_IN_CLOSED` | Authenticated, but a supplied **filter value** lies outside the caller's scope (§15.8.9); a valid session whose membership is still `pending`, which reaches nothing until an administrator approves it (§16.46, D-079); a join ticket that is closed, expired, revoked, exhausted or unknown (§16.46, D-079); a sign-in request denied, expired or swept with its ticket (§16.47, D-080) |
 | `404` | `NOT_FOUND` | Addressed resource absent **or** outside scope — identical status and body either way |
-| `409` | `CONFLICT`, `VERSION_MISMATCH`, `DATE_NOT_ELIGIBLE`, `INVALID_TRANSITION`, `IMPORT_ALREADY_APPLIED`, `SIGN_IN_UNAVAILABLE` | State conflicts, including the in-place edit path of §15.5, an entry date outside the volunteer's eligibility (§16.24, D-057), and an approval decision the entry's state does not allow (§16.25, D-058). `VERSION_MISMATCH` alone carries `details.changedFields`, the names of the fields that moved (§16.28, D-061). A re-uploaded import file carries `IMPORT_ALREADY_APPLIED` (§16.42, D-075). A registration whose address already belongs to a live account carries `EMAIL_IN_USE`, one whose person is already a member here carries `ALREADY_A_MEMBER` (§16.46, D-079), and a sign-in attempt whose address resolves to no member who may sign in carries `SIGN_IN_UNAVAILABLE` (§16.47, D-080), identical for an address that does not exist and one that does |
+| `409` | `CONFLICT`, `VERSION_MISMATCH`, `DATE_NOT_ELIGIBLE`, `INVALID_TRANSITION`, `LAST_ADMINISTRATOR`, `IMPORT_ALREADY_APPLIED`, `SIGN_IN_UNAVAILABLE` | State conflicts, including the in-place edit path of §15.5, an entry date outside the volunteer's eligibility (§16.24, D-057), and an approval decision the entry's state does not allow (§16.25, D-058). `VERSION_MISMATCH` alone carries `details.changedFields`, the names of the fields that moved (§16.28, D-061). A re-uploaded import file carries `IMPORT_ALREADY_APPLIED` (§16.42, D-075). A registration whose address already belongs to a live account carries `EMAIL_IN_USE`, one whose person is already a member here carries `ALREADY_A_MEMBER` (§16.46, D-079), and a sign-in attempt whose address resolves to no member who may sign in carries `SIGN_IN_UNAVAILABLE` (§16.47, D-080), identical for an address that does not exist and one that does; and a membership removal or demotion that would leave no active administrator carries `LAST_ADMINISTRATOR` (§16.53, D-086) |
 | `410` | `API_VERSION_RETIRED` | Every path under a version this instance no longer serves, refused before authentication, with `details.supportedVersions` naming the ones it does (§16.50, D-083) |
 | `413` | `PAYLOAD_TOO_LARGE`, `EXPORT_TOO_LARGE`, `IMPORT_TOO_LARGE` | Body over the 1 MiB cap, refused before it is parsed (D-053, §16.20); a report export over 100,000 rows (§16.41, D-074); an import over 10,000 rows (§16.42, D-075) |
 | `429` | `RATE_LIMITED` | Token bucket exhausted; carries `Retry-After` (D-053, §16.20) |
@@ -3516,7 +3516,7 @@ supersession note is needed; the §17 row records the change of shape.
   and losing a grant is not a demotion.
 - The last administrator cannot be demoted or removed by another
   administrator. Without that guard an instance can be left with no one able
-  to administer it.
+  to administer it. **Amended 29 November 2026 (§16.53, D-086):** the guard is the count, not the actor — any act that would leave no active administrator is refused with `409 LAST_ADMINISTRATOR`, including one an administrator performs on themselves.
 
 **Grants.**
 
@@ -3721,7 +3721,10 @@ leaving this paragraph to promise anonymity.
    `project_coordinators` grant ends at that instant (D-051), and pending
    assignment requests cancel under the existing departure rules — now §16.52
    (D-085): every one of them becomes `cancelled` in the transaction that ends
-   the membership, with `decided_by` naming the administrator. The person
+   the membership, with `decided_by` naming the administrator. Every active
+   assignment ends at the same instant as well (§16.53, D-086), with the
+   boundary §16.51 (D-084) fixes; leaving them open would keep a removed
+   person's dates eligible and revive them on a rejoin. The person
    can no longer authenticate into anything operational. Re-joining creates a
    new membership and needs a new grant.
 2. **Erasure pseudonymises the user row in place.** One administrator performs
@@ -7464,8 +7467,9 @@ else.**
    within its role. `inactive` is a membership that exists and confers
    nothing — the value a suspension would use if §15.2.1's deferred
    feature ever ships. `removed` is a membership that has ended, by departure
-   or by erasure (D-052 rule 1): the role closes, the grants end, the sessions
-   stop being usable, and the row stays. There is no separate `pending` flag: `pending` is a status value
+   or by erasure (D-052 rule 1): the role closes, the grants end, every active
+   assignment ends at the same instant (§16.53, D-086), the sessions stop being
+   usable, and the row stays. There is no separate `pending` flag: `pending` is a status value
    (D-079, §16.46), set by a registration and left by an approval, which is a
    transition from `pending` to `active` — never from `inactive`, which stays
    the suspension state. The membership's `joined_at` says when the row
@@ -7763,9 +7767,11 @@ cannot hold, and pretending otherwise would be worse than saying so:
   future field joins one of the five groups above or is deliberately left out,
   and a constraint that outlives its decision becomes a migration.
 
-**Left open.** The assignment interval's column types and effective-time
-semantics (§13 item 4); whether a removed membership may be restored and how
-(§15.12 item 18 — the vocabulary now exists, the rules do not); the required
+**Left open.** ~~The assignment interval's column types and effective-time
+semantics (§13 item 4)~~ — **settled 29 November 2026 (§16.51, D-084)**; ~~whether
+a removed membership may be restored and how (§15.12 item 18)~~ — **settled
+28 November 2026 (§16.48, D-081), and the removal act itself 29 November 2026
+(§16.53, D-086)**; the required
 and optional profile fields (§15.12 item 23), of which only `email`,
 `display_name` and `anonymised_at` are fixed here; whether an entry's anchor
 also keeps the zone name it was written under (D-069); whether a suspension
@@ -9655,7 +9661,9 @@ the attestation the paper sign-in sheet has always used.
    transaction. That route is **pending-only**, and any other status answers `409
    INVALID_TRANSITION`: ending an active membership is a departure, which sets
    `removed` and keeps the row under D-052, and deleting it would be the one thing
-   the retention model calls the record. Two refusals are worth naming. `409 INVALID_TRANSITION` when the
+   the retention model calls the record. **Amended 29 November 2026 (§16.53,
+   D-086):** that departure now has its own route, `POST
+   /v1/memberships/{id}/removal`; this one stays pending-only. Two refusals are worth naming. `409 INVALID_TRANSITION` when the
    membership is no longer `pending` — someone approved it from another device, or
    the sweep took it — and `404 NOT_FOUND` when the id is unknown or outside the
    caller's scope, which are indistinguishable by design (§15.8.9). There is no
@@ -10917,6 +10925,173 @@ than adding to either. It adds no route, error code, notification type, audit
 action, index or unauthenticated route — §16.23's nine and §16.36's eight stand
 — and it records itself in the §12 register.
 
+## 16.53 Removal: the act that ends a membership, and the four records it closes
+
+**Confirmed decision (D-086) — 29 November 2026.**
+
+Item 18 had its vocabulary, its restoration answer and most of its effects
+settled, and no act. §16.46 rule 7 makes `DELETE /v1/memberships/{id}`
+pending-only, answers `204`, and says in as many words that "ending an active
+membership is a departure, which sets `removed` and keeps the row under D-052"
+— while giving that departure no route and no authority. §15.2.2 has carried the
+same four questions since November. And the effects were not quite complete:
+D-052 rule 1 ends the role, the grants and the sessions, D-085 ends the pending
+requests, but nothing ended the person's **assignments** — the one record that
+would have outlived the membership and, through D-084's eligibility arithmetic,
+come back to life on a rejoin.
+
+**The decision in one line: `POST /v1/memberships/{id}/removal`, administrator
+only, `200` with the membership, one transaction ending the membership, its
+grants, its assignments and its pending requests, refused when it would leave
+no active administrator.**
+
+**Rules.**
+
+1. **Route and authority.** `POST /v1/memberships/{id}/removal`,
+   administrator only, with an optional body `{ "reason": "…" }`. It answers
+   `200` with the membership's read shape, carrying `status: "removed"` and
+   `removedAt`. A coordinator never holds this authority: coordination is
+   authority over a project's assignments, never over a person's membership
+   (§4.1.3). A caller without the role gets `403 FORBIDDEN`; an id outside the
+   caller's scope and an unknown id are both `404 NOT_FOUND` (§15.8.9).
+
+2. **`200`, not `204`.** The row survives as `removed` under D-052, so D-055's
+   "deletion is the only `204`" holds and the caller receives the resource it
+   changed. `removedAt` is the instant of the act.
+
+3. **Idempotent by outcome.** A second call on a `removed` membership answers
+   `200` with the same resource, because a lost response must not become a
+   retry loop. A `pending` membership is `409 INVALID_TRANSITION` — its ending
+   is the withdraw route §16.46 rule 7 already defines — and `PATCH` to `active`
+   after a removal stays `INVALID_TRANSITION`, because D-081 restores nothing.
+
+4. **`409 LAST_ADMINISTRATOR` when the act would leave none.** The count of
+   active administrators is taken inside the transaction, for removal and
+   demotion alike, and it covers the administrator acting on themselves as well
+   as on someone else. §16.18's "by another administrator" is amended to that
+   count: an instance must never be left with nobody able to administer it, and
+   the installation command cannot be re-run while an administrator exists
+   (§16.44).
+
+5. **One transaction, four records.** The membership's status and `removed_at`;
+   every open `project_coordinators` grant ended with `ended_at` and `ended_by`
+   (D-051); **every active assignment ended** with D-084's `ended_at`,
+   `ended_by` and `ends_on`; every pending assignment request `cancelled` with
+   `decided_by` the administrator (D-085). Time entries are untouched and keep
+   their approval state (D-065 rule 13), and pending entries stay reviewable.
+
+6. **Sessions stop through the check, not a write.** D-056's per-request
+   membership test and the refresh route already make every session unusable at
+   the next request; the act stamps no session and deletes none.
+
+7. **No notification.** D-068's eleven include no membership type, and the
+   recipient can no longer authenticate; the audit row is the record, and a
+   rejoin (D-081) is where the person learns what happened.
+
+8. **One audit row: `revoked`, `entityType: "user"`.** The administrator is
+   the actor, the person the entity, `changes` holds the status move and the
+   counts of grants, assignments and requests closed, and the optional reason
+   lands in `reason` — not in a membership column, which has none. No new
+   action, no new notification type, no new index.
+
+9. **Erasure is the same ending with D-071's act.** An erasure ends the
+   membership through the same four records and then pseudonymises the user row;
+   it does not call this route, and does not need to — both write the same
+   transaction.
+
+10. **No confirmation route, and no counts in the response.** The act returns
+    its resource (D-055 rule 9), not an impact summary. An administrator's
+    screen can read the person's assignments and requests before confirming,
+    which is a client read of existing lists rather than a new route.
+
+**The shapes.**
+
+```http
+POST /v1/memberships/5c1e…/removal HTTP/1.1
+Authorization: Bearer eyJhbGciOi…
+Content-Type: application/json
+
+{ "reason": "Moved away in October" }
+```
+
+```json
+{
+  "id": "5c1e…",
+  "userId": "3f9c…",
+  "role": "volunteer",
+  "status": "removed",
+  "joinedAt": "2025-02-11T09:00:00Z",
+  "removedAt": "2026-11-29T12:40:00Z"
+}
+```
+
+**Worked cases.**
+
+| Case | Result |
+|---|---|
+| An administrator removes a volunteer with two active assignments and one pending request | `200`; membership `removed`, both assignments ended at the instant, the request `cancelled`; entries untouched |
+| The same call replayed after a lost response | `200` with the same membership; no second audit row |
+| Removing a membership that is still `pending` | `409 INVALID_TRANSITION` — the withdraw route is the one for it |
+| Removing the only active administrator | `409 LAST_ADMINISTRATOR`, nothing written |
+| The last administrator calls it on themselves | The same refusal — the count, not the actor |
+| An administrator removes another administrator while two remain | Allowed; that person's grants end and their sessions stop at the next request |
+| A removed person rejoins in March | A new membership (D-081); the old assignments stay ended, so no date is eligible through them |
+| A member is erased | The same four records, then the user row is pseudonymised (§16.38) |
+
+**Considered and rejected:**
+
+- **Widening `DELETE /v1/memberships/{id}` to active rows.** One route for
+  "not a member any more". It gives one verb two meanings and two response
+  shapes (`204` for a pending application, `200` for a person), reverses
+  §16.46 rule 7's explicit refusal, and blurs the line D-055 draws around
+  deletion.
+- **`PATCH /v1/memberships/{id}` with `{ "status": "removed" }`.** It mirrors
+  the approval's `PATCH` to `active`. It also makes a status field a back door
+  into the terminal state and legalises the transition D-070's guard exists to
+  refuse.
+- **No removal; erasure is how a person leaves.** No new route. It destroys the
+  identity in order to end a membership, which is the trade D-052 exists to
+  refuse.
+- **Self-removal at `DELETE /v1/me/membership`.** A volunteer could leave
+  without asking. It needs its own confirmation, a decision about pending hours
+  and an answer for the last administrator, and the MVP has never asked for it.
+- **A bulk removal.** Twenty members, one call. It needs its own partial-failure
+  contract — which succeeded, what is retried — which D-079 already declined
+  for approvals.
+- **Returning counts of what was closed.** Confirms the impact in the response.
+  It restores the after-the-fact count D-042 removed and can disagree with the
+  confirmation the administrator actually approved.
+
+**Accepted consequences:**
+
+- One more action route and one more registered code, so the error table grows
+  from twenty-six codes to twenty-seven.
+- The first route on which an administrator acts on another person's membership
+  record; the audit row names both parties and the reason.
+- The last-administrator count must be serialised with demotion, so two
+  concurrent acts cannot each see two administrators. It stays an API rule
+  inside the transaction (D-051, §16.37), not a trigger.
+- An offline phone learns by failing to authenticate rather than by a message;
+  the act is silent by design.
+- Four writes in one transaction make a removal touch every table a person
+  appears in — all-or-nothing, and slower on a long-serving member than on a
+  new one.
+
+**Left open:** a route for `inactive`, which stays deferred with suspension
+(§15.2.1); self-removal; a bulk removal; and whether a member may ever ask to be
+removed rather than asking an administrator.
+
+**Resolves and amends.** It closes §15.12 item 18 and §15.2.2's four open
+questions — the timer is moot (D-048), nothing is restored (D-081), an offline
+write fails authorization when it syncs, and the pending requests are cancelled
+(D-085) — so the Contract gates fall from three to two. It amends §16.18's
+last-administrator bullet with the count rule and the code, §16.4's `409` row
+with `LAST_ADMINISTRATOR`, §16.37 answer 1 and its left-open list with the
+assignment effect, §16.46 rule 7 with the pointer to the new route, §15.2.2's
+status, and D-052 rule 1 with the assignment it had left out. It adds one
+route, one code, no notification type, no audit action and no index — §16.23's
+nine, §16.36's eight and §16.34's twenty stand.
+
 ------------------------------------------------------------------------
 # 17. Decision backlog: gaps not yet raised
 
@@ -10966,6 +11141,6 @@ rounding each have one set of hours to act on. The audit trail is settled too (�
 
 **What must land before contract drafting.** B1, B2 and B16 were unavoidable, and all three are settled (§16.13, §16.14, §16.24), so the contract was unblocked on 27 November 2026. B20 blocked it again for part of 28 November 2026, until D-075 (§16.42) decided the MVP's import — its route, payload, error codes and attribution rules. Every item in this table is now settled or deferred by scope. B3 was on that list and has left it with the server timer (D-048); it returns if that feature does. B14 has left it too (§16.23): the session model is the whole of what the authentication routes needed. B8 has left that list (§16.21), the other collection routes now having a shape to be drafted against, and B13 has left it too (§16.20); B12 has left it as well (§16.22), every mutation now having a shape. B10 has left that list too (§16.35), so the mailbox's routes, rows and two indexes were part of B15's work, and B11's trail joined it with §16.34. All of it is now decided (§16.36, D-069), which is why this list is closed. B7 has left that list (§16.19).
 
-**Amended 29 November 2026.** This table is no longer the whole of what stands between the record and a contract. It is closed, but §15.12 still carries three Contract-flagged items — 18, 23 and 24 — and those, not anything here, are what must land before drafting. Items 31, 17 and 16 have left that list (§16.50, D-083; §16.51, D-084; §16.52, D-085), and B3 remains deferred by scope.
+**Amended 29 November 2026.** This table is no longer the whole of what stands between the record and a contract. It is closed, but §15.12 still carries two Contract-flagged items — 23 and 24 — and those, not anything here, are what must land before drafting. Items 31, 17, 16 and 18 have left that list (§16.50, D-083; §16.51, D-084; §16.52, D-085; §16.53, D-086), and B3 remains deferred by scope.
 
-**Order proposed:** none — the backlog is closed again. It closed on 27 November 2026 (B15, §16.36, D-069), reopened for the one item the import's return to scope created, and closed on 28 November 2026 when D-075 answered it (§16.42); B3 stays deferred by scope (D-048) and B17–B19 remain features. What remains is §15.12's three Contract-flagged items and then item 29's drafting, the table-by-table constraints having landed in §16.37 (D-070).
+**Order proposed:** none — the backlog is closed again. It closed on 27 November 2026 (B15, §16.36, D-069), reopened for the one item the import's return to scope created, and closed on 28 November 2026 when D-075 answered it (§16.42); B3 stays deferred by scope (D-048) and B17–B19 remain features. What remains is §15.12's two Contract-flagged items and then item 29's drafting, the table-by-table constraints having landed in §16.37 (D-070).
