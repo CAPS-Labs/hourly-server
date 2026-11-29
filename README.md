@@ -125,11 +125,13 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 - **Contract drafting itself** — §17's backlog is closed, so the drafting work is
   §15.12 item 29: endpoint paths, HTTP methods, DTOs, validation rules and error codes.
-- **§15.12 items that gate the contract**: assignment-departure effects on in-flight
-  items (16), assignment-boundary timestamps (17), membership revocation (18; restoration
-  is settled — a rejoin writes a new membership, D-081), required profile fields and
-  email-change verification (23), policy changes on pending assignment requests (24), and
-  the `/v1` compatibility and deprecation policy (31).
+- **§15.12 items that gate the contract**, each now only for the part named: departure's
+  effect on pending assignment requests (16; entries are settled by D-065),
+  assignment-boundary timestamps and the assignment interval's types (17), the act of
+  removing an active membership (18; removal's effects and restoration are settled — a
+  rejoin writes a new membership, D-081), the profile field set and how an address or name
+  changes (23; verification is settled as nonexistent, D-078 and D-079), policy changes on
+  pending assignment requests (24), and the `/v1` compatibility and deprecation policy (31).
 - **B3 — timer semantics**: deferred, not resolved; it returns only if a server timer
   is added back.
 
