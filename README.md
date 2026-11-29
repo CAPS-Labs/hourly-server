@@ -19,7 +19,7 @@ reviews them according to the organisation's policy.
 There is no application code yet — no `src/` directory, no routes, no database
 schema in the repo. `DESIGN_DOC.md` (≈10,500 lines) is the project's only source of
 truth: a living decision record, not a finished API specification. It holds
-decisions D-001–D-083, the outstanding-decisions list maintained at the head of
+decisions D-001–D-084, the outstanding-decisions list maintained at the head of
 §16, and a backlog of gaps never yet raised as B1–B20 in §17.
 
 Read the design doc before writing any code. Most of what follows is a summary of
@@ -32,7 +32,7 @@ it; where the two disagree, the doc wins.
 | Language / runtime | TypeScript, Node.js 22 (`.nvmrc` pins v22.20.0) |
 | HTTP framework | Express 5 |
 | Modules | ESM (`"type": "module"`), path alias `#*` → `./src/*` |
-| Database | PostgreSQL, one database per instance (D-069): add-fill-remove migrations behind a schema-version guard, a boot-time advisory lock, seven performance indexes and four uniqueness constraints; per-table constraints are in §16.37 |
+| Database | PostgreSQL, one database per instance (D-069): add-fill-remove migrations behind a schema-version guard, a boot-time advisory lock, eight performance indexes and seven uniqueness rules; per-table constraints are in §16.37 |
 | Tests | Vitest (with `@vitest/coverage-v8`) |
 | Lint / format | ESLint 10 + typescript-eslint, Prettier |
 
@@ -67,7 +67,10 @@ is authoritative.
   (D-041–D-043). An entry stores no `project_id` — its activity is its project claim,
   and `projectId` is derived on read (D-070).
 - **Assignments are explicit.** No project time without one, and project-less entries
-  are allowed only with a written description.
+  are allowed only with a written description. An assignment's interval is two instants
+  plus the organisation-zone dates they fell on, written once: a timestamped entry must
+  end by the boundary instant (within D-057's five-minute tolerance) and a duration-only
+  entry may use the whole boundary date (D-084).
 - **No server-side timer.** The MVP has no timer resource or route; timing is a
   device-side stopwatch whose output is a pre-filled manual entry (D-048).
 - **An entry** carries a client-generated UUID, an integer `version`, either
@@ -130,13 +133,13 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 - **Contract drafting itself** — §17's backlog is closed, so the drafting work is
   §15.12 item 29: endpoint paths, HTTP methods, DTOs, validation rules and error codes.
-- **§15.12 items that gate the contract** (five), each only for the part named:
+- **§15.12 items that gate the contract** (four), each only for the part named:
   departure's effect on pending assignment requests (16; entries are settled by D-065),
-  assignment-boundary timestamps and the assignment interval's types (17), the act of
-  removing an active membership (18; removal's effects and restoration are settled — a
-  rejoin writes a new membership, D-081), the profile field set and how an address or name
-  changes (23; verification is settled as nonexistent, D-078 and D-079), and policy changes
-  on pending assignment requests (24).
+  the act of removing an active membership (18; removal's effects and restoration are
+  settled — a rejoin writes a new membership, D-081), the profile field set and how an
+  address or name changes (23; verification is settled as nonexistent, D-078 and D-079),
+  and policy changes on pending assignment requests (24). Assignment-boundary timestamps
+  and the interval's types are settled by D-084.
 - **Item 31's other half**: the `/v1` compatibility and deprecation policy is decided
   (D-083), but security controls, deployment, backups and monitoring are still open — they
   are flagged `Launch`, so they gate real data rather than the contract.
@@ -145,4 +148,4 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 ---
 
-Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-083. No code has been reviewed against this summary.
+Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-084. No code has been reviewed against this summary.

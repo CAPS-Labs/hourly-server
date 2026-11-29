@@ -541,6 +541,13 @@ consistent with the assignment's time zone and timestamp model. The
 inclusive date rule is clear, but timezone representation and boundary
 storage are not yet designed.
 
+**Resolved 29 November 2026 (§16.51, D-084):** the boundary is an instant with
+the organisation-zone date it fell on written once beside it. A timestamped
+entry must end at that instant or before it, within D-057's five-minute clock
+tolerance; a duration-only entry may use the whole of that date, which is the
+inclusive rule above with a column behind it. The start is bounded the same
+day-level way, because an approval is not a work boundary.
+
 ### 5.6 Archival and assignment closure
 
 **Confirmed decision:** Archived projects and activities retain
@@ -1242,7 +1249,7 @@ transaction, carrying the actor, the entity, the action, the `requestId`
 and the fields that moved with their before and after; actors survive
 anonymisation and the erasure is itself a row; read scope mirrors the
 entity's; one filtered `GET /v1/audit-log` ordered `at` then `id`; reads,
-refusals and replays are not audited (§16.34). **D-068** — notifications: in-app only; one row per recipient written in the act's own transaction, with the recipient set resolved at write time and the actor never notified; eleven fixed types and an explicit raises-nothing list; exactly once per act by a uniqueness constraint; unread is `readAt`; marking read is one bulk call answering `{"updated": n}` with no rows; deleting is a hard `204` of the caller's own row; no administrator access; reads and deletes are neither audited nor in the change feed; retention settled 28 November 2026 — a month after reading, the organisation's mailbox window when unread (§16.39, D-072). **D-069** — schema, migrations and indexes: PostgreSQL, one stored `local_anchor` (the work's local date and time) replacing the read-time derivation and the two-column projection, so the list order, the date filter and the cursor read one value; migrations that only add, fill and later remove, behind a schema-version guard that refuses to start against a newer database, an advisory lock at boot and a rehearsed restore; seven performance indexes, each named to the query that forces it — five when D-069 was recorded — plus six uniqueness constraints (§16.37 carries the per-table inventory); and an install epoch in every cursor, bumped on a restore, so clients re-sync instead of waiting forever (§16.36). **D-070** — the tables and their constraints: a membership's status is `active`, `inactive` or `removed`, with at most one non-removed membership per person and the role on the membership; a project's name need not be unique; a coordinator is a `project_coordinators` grant and never an assignment type; `time_entries` stores no `project_id`, its activity being its project claim, so `projectId` is derived on read and not accepted on write; the coordinator edit switch defaults off; one person may hold one pending assignment request per project; the entry's field is `notes`; and anonymisation is handed to a review of its own. Its per-table constraints give the engine the ones it can hold — the activity or the project-less description, the two entry shapes, the decision fields agreeing with `approval_status`, the all-or-none deletion triple — plus four uniqueness constraints, and name the rules it cannot (overlap, eligibility, self-approval, the last administrator, notification fan-out, audit immutability by privilege rather than trigger) with the layer that does (§16.37). **D-071** — anonymisation on its own terms: erasure stays as one administrator's act against one person, the user row pseudonymised in place as "Former member" at `erased@invalid`, the work and its attributions intact, the erasure's own row naming the destroyed fields without their values, the mailbox emptied under that row and not audited per notification, the claim corrected from anonymity to pseudonymisation, and the jurisdiction, lawful basis and retention period the record cannot supply written down as the operator's to decide (§16.38). **D-072** — retention: a period is the age at which the instance deletes a row itself, distinct from expiry, soft deletion and erasure; the organisational record and the audit trail are never deleted; a session is deleted 30 days after it ends, with its refresh-token hashes; a notification is deleted a month after it is read and, unread, at the organisation's mailbox window, whichever comes first; an organisation may set that window (1–24 months, default 12) and the window for resolved assignment requests (6 months to never, default never), shortening taking effect at the next sweep after a confirmation; nothing else is configurable; and the mechanism that enforces all of it is left open by name (§16.39), which §16.40 then decides. **D-073** — the retention sweep: an in-process housekeeping run in the API server, once at boot after the schema guard and daily at 03:00 in the organisation's time zone, guarded by a non-blocking advisory lock of its own so one runner deletes at a time; 500 rows per transaction and at most 10,000 per class per run; the organisation's windows and the deployment's session limits read at the start of each run; a failed batch logged and left for the next run rather than blocking startup; one log line per run and no endpoint, audit row or change-feed entry; and two `notifications` indexes admitted by §16.37 rule 10, which now counts seven (§16.40). **D-074** — the report export: `format=json|csv` on the one report route, the grouped JSON unchanged and CSV carrying the detail rows those totals were summed from, both taken from one read-only `REPEATABLE READ` transaction so the file and the report cannot disagree; synchronous and streamed, capped at 100,000 rows and 60 seconds and refused as `413 EXPORT_TOO_LARGE` before the first byte, with no job queue, no stored artifact and nothing to expire; columns `workDate, memberName, memberId, project, activity, startedAt, durationSeconds, hours, approvalStatus` with `hours` rounded once to two decimals half-up, no address and no notes, and an erased member reading "Former member"; administrators only, coordinators keeping the JSON report; one audit row per started export with `action="export"` and the filters in `changes`, written before the stream, which amends §16.34's "a report leaves no audit row" and adds `export` to its vocabulary; and the import, recommended out of the MVP, put back into scope on the same day as a decision still to be taken (§16.41). **D-075** — the import: one `POST /v1/imports` taking a CSV of time entries against members, projects, activities and assignments that already exist, none of which the import creates; administrators only; every row checked by the routes' own rules (60–86,400 seconds, the five-minute future tolerance, assignment eligibility, the activity belonging to the stated project), the whole file applied or none of it, with `?dryRun=true` reporting the same problems and writing nothing; duplicates refused by the file's SHA-256 (`409 IMPORT_ALREADY_APPLIED`) and by member, work date, start and length, never silently skipped; 10,000 rows and 1 MiB within 60 seconds, refused as `413 IMPORT_TOO_LARGE`; the member is the author and the administrator the actor, with only `approved` and `not_required` rows accepted and the importer recorded as having asserted the approval; one `import` audit row per file and none per imported entry, which amends §16.34 rule 1; and no install-epoch bump, because an import only inserts (§16.42). **D-076** — counting for UI elements: one caller-scoped `GET /v1/me/counts` returning three integers — unread notifications, pending approvals in the caller's scope, and pending assignment requests awaiting the caller — each defined by the same predicate as the list it summarises, computed in one statement at read time and never stored or cached; `computedAt` for freshness; a key absent rather than zero when the caller has no such queue; the coordinator's badge as one number across all their projects; no count in any list body, resource or mutation, and a fourth counter a decision of its own; and no new index, the two queue counters running on the scan §16.36 rule 11 already accepts, so the performance inventory stays at seven (§16.43). **D-077** — the first-administrator bootstrap: one installation command run at the instance's own shell before the server first serves, writing the organisation row, one user and one active `administrator` membership in one transaction; it refuses while any active administrator exists and offers no `--force`; it adopts an existing address but refuses an anonymised one; it runs boot's migrator under boot's lock and leaves the credential to D-078 (§16.45); and it writes no audit row, amending §16.34 rule 1, because an installation has no authenticated caller (§16.44). **D-078** — the credential: there is none; an administrator issues a single-use enrolment grant for a named person, shown as a QR code or read aloud as twelve Crockford base32 characters (60 bits, HMAC-SHA256 at rest, unique on `code_hash`), live for 48 hours by default and configurable from 1 hour to 7 days, void after five attempts; redeemed at an unauthenticated `POST /v1/auth/enrol`, which mints a D-056 session and so keeps the token-minting routes at two; issued by an administrator for an approved membership only, by a volunteer for their own additional device, and — for the first administrator that D-077's installation command creates — by a console command rather than by the installation; no password, no email, no third party and no self-registration; sessions now idle out at 180 days and die absolutely at 400; the audit vocabulary gains `enrolment_issued` and `enrolled`; and the client's storage obligations — Keychain `ThisDeviceOnly`, Keystore, backup exclusion, no deep links — are part of the contract (§16.45). **D-079** — the join ticket: a reusable, count-capped, hour-long door
+refusals and replays are not audited (§16.34). **D-068** — notifications: in-app only; one row per recipient written in the act's own transaction, with the recipient set resolved at write time and the actor never notified; eleven fixed types and an explicit raises-nothing list; exactly once per act by a uniqueness constraint; unread is `readAt`; marking read is one bulk call answering `{"updated": n}` with no rows; deleting is a hard `204` of the caller's own row; no administrator access; reads and deletes are neither audited nor in the change feed; retention settled 28 November 2026 — a month after reading, the organisation's mailbox window when unread (§16.39, D-072). **D-069** — schema, migrations and indexes: PostgreSQL, one stored `local_anchor` (the work's local date and time) replacing the read-time derivation and the two-column projection, so the list order, the date filter and the cursor read one value; migrations that only add, fill and later remove, behind a schema-version guard that refuses to start against a newer database, an advisory lock at boot and a rehearsed restore; eight performance indexes, each named to the query that forces it — five when D-069 was recorded, three added since — plus seven uniqueness rules (§16.37 carries the per-table inventory); and an install epoch in every cursor, bumped on a restore, so clients re-sync instead of waiting forever (§16.36). **D-070** — the tables and their constraints: a membership's status is `active`, `inactive` or `removed`, with at most one non-removed membership per person and the role on the membership; a project's name need not be unique; a coordinator is a `project_coordinators` grant and never an assignment type; `time_entries` stores no `project_id`, its activity being its project claim, so `projectId` is derived on read and not accepted on write; the coordinator edit switch defaults off; one person may hold one pending assignment request per project; the entry's field is `notes`; and anonymisation is handed to a review of its own. Its per-table constraints give the engine the ones it can hold — the activity or the project-less description, the two entry shapes, the decision fields agreeing with `approval_status`, the all-or-none deletion triple — plus four uniqueness constraints, and name the rules it cannot (overlap, eligibility, self-approval, the last administrator, notification fan-out, audit immutability by privilege rather than trigger) with the layer that does (§16.37). **D-071** — anonymisation on its own terms: erasure stays as one administrator's act against one person, the user row pseudonymised in place as "Former member" at `erased@invalid`, the work and its attributions intact, the erasure's own row naming the destroyed fields without their values, the mailbox emptied under that row and not audited per notification, the claim corrected from anonymity to pseudonymisation, and the jurisdiction, lawful basis and retention period the record cannot supply written down as the operator's to decide (§16.38). **D-072** — retention: a period is the age at which the instance deletes a row itself, distinct from expiry, soft deletion and erasure; the organisational record and the audit trail are never deleted; a session is deleted 30 days after it ends, with its refresh-token hashes; a notification is deleted a month after it is read and, unread, at the organisation's mailbox window, whichever comes first; an organisation may set that window (1–24 months, default 12) and the window for resolved assignment requests (6 months to never, default never), shortening taking effect at the next sweep after a confirmation; nothing else is configurable; and the mechanism that enforces all of it is left open by name (§16.39), which §16.40 then decides. **D-073** — the retention sweep: an in-process housekeeping run in the API server, once at boot after the schema guard and daily at 03:00 in the organisation's time zone, guarded by a non-blocking advisory lock of its own so one runner deletes at a time; 500 rows per transaction and at most 10,000 per class per run; the organisation's windows and the deployment's session limits read at the start of each run; a failed batch logged and left for the next run rather than blocking startup; one log line per run and no endpoint, audit row or change-feed entry; and two `notifications` indexes admitted by §16.37 rule 10, which now counts seven (§16.40). **D-074** — the report export: `format=json|csv` on the one report route, the grouped JSON unchanged and CSV carrying the detail rows those totals were summed from, both taken from one read-only `REPEATABLE READ` transaction so the file and the report cannot disagree; synchronous and streamed, capped at 100,000 rows and 60 seconds and refused as `413 EXPORT_TOO_LARGE` before the first byte, with no job queue, no stored artifact and nothing to expire; columns `workDate, memberName, memberId, project, activity, startedAt, durationSeconds, hours, approvalStatus` with `hours` rounded once to two decimals half-up, no address and no notes, and an erased member reading "Former member"; administrators only, coordinators keeping the JSON report; one audit row per started export with `action="export"` and the filters in `changes`, written before the stream, which amends §16.34's "a report leaves no audit row" and adds `export` to its vocabulary; and the import, recommended out of the MVP, put back into scope on the same day as a decision still to be taken (§16.41). **D-075** — the import: one `POST /v1/imports` taking a CSV of time entries against members, projects, activities and assignments that already exist, none of which the import creates; administrators only; every row checked by the routes' own rules (60–86,400 seconds, the five-minute future tolerance, assignment eligibility, the activity belonging to the stated project), the whole file applied or none of it, with `?dryRun=true` reporting the same problems and writing nothing; duplicates refused by the file's SHA-256 (`409 IMPORT_ALREADY_APPLIED`) and by member, work date, start and length, never silently skipped; 10,000 rows and 1 MiB within 60 seconds, refused as `413 IMPORT_TOO_LARGE`; the member is the author and the administrator the actor, with only `approved` and `not_required` rows accepted and the importer recorded as having asserted the approval; one `import` audit row per file and none per imported entry, which amends §16.34 rule 1; and no install-epoch bump, because an import only inserts (§16.42). **D-076** — counting for UI elements: one caller-scoped `GET /v1/me/counts` returning three integers — unread notifications, pending approvals in the caller's scope, and pending assignment requests awaiting the caller — each defined by the same predicate as the list it summarises, computed in one statement at read time and never stored or cached; `computedAt` for freshness; a key absent rather than zero when the caller has no such queue; the coordinator's badge as one number across all their projects; no count in any list body, resource or mutation, and a fourth counter a decision of its own; and no new index, the two queue counters running on the scan §16.36 rule 11 already accepts, so the performance inventory stays at seven (§16.43). **D-077** — the first-administrator bootstrap: one installation command run at the instance's own shell before the server first serves, writing the organisation row, one user and one active `administrator` membership in one transaction; it refuses while any active administrator exists and offers no `--force`; it adopts an existing address but refuses an anonymised one; it runs boot's migrator under boot's lock and leaves the credential to D-078 (§16.45); and it writes no audit row, amending §16.34 rule 1, because an installation has no authenticated caller (§16.44). **D-078** — the credential: there is none; an administrator issues a single-use enrolment grant for a named person, shown as a QR code or read aloud as twelve Crockford base32 characters (60 bits, HMAC-SHA256 at rest, unique on `code_hash`), live for 48 hours by default and configurable from 1 hour to 7 days, void after five attempts; redeemed at an unauthenticated `POST /v1/auth/enrol`, which mints a D-056 session and so keeps the token-minting routes at two; issued by an administrator for an approved membership only, by a volunteer for their own additional device, and — for the first administrator that D-077's installation command creates — by a console command rather than by the installation; no password, no email, no third party and no self-registration; sessions now idle out at 180 days and die absolutely at 400; the audit vocabulary gains `enrolment_issued` and `enrolled`; and the client's storage obligations — Keychain `ThisDeviceOnly`, Keystore, backup exclusion, no deep links — are part of the contract (§16.45). **D-079** — the join ticket: a reusable, count-capped, hour-long door
 (`join_tickets`, unique on `code_hash`, 1 hour by default and configurable from
 10 minutes to 4 hours, 20 admissions by default and 100 at most) shown as one QR
 to a room, redeemed by an unauthenticated `POST /v1/auth/join` that creates the
@@ -1293,7 +1300,7 @@ release that speaks the successor, announced in `Deprecation` and `Sunset` heade
 `Hourly-API-Version` on every response and before a credential is spent, and afterwards
 answering `410 API_VERSION_RETIRED` with the supported versions on every path before
 authentication; a client keeps its offline queue across the update, and one code keeps
-one meaning across versions (§16.50). Gaps not yet raised by any
+one meaning across versions (§16.50). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
 section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until decided. The **D-032** row above is now answered: see D-041. This register should be reconciled with §§15–16 when the document is next consolidated. **Amended 28 November 2026 (D-078, §16.45):** D-004 is superseded — there is no self-registration — **and amended again 28 November 2026 (D-079, §16.46):** it exists in one shape, behind a join ticket, creating a pending membership and a session that reaches nothing — and D-005's credential is settled as an administrator-issued enrolment grant, so both rows read as history.
 
 ## 13. Outstanding decisions and recommended order
@@ -1315,9 +1322,11 @@ time rather than filled in by assumption.
     concepts.~~ **Resolved 27 November 2026 --- a coordinator is a
     `project_coordinators` grant and never an assignment type (§16.37,
     D-070).**
-4.  **Assignment end boundaries:** Define timestamp/timezone storage and
+4.  ~~**Assignment end boundaries:** Define timestamp/timezone storage and
     exact effective-time semantics, preserving the agreed inclusive
-    departure date.
+    departure date.~~ **Resolved 29 November 2026 — two instants and the
+    organisation-zone dates they fell on, with the inclusive departure
+    date kept (§16.51, D-084).**
 
 ### Priority 2 --- Finalize time-entry lifecycle
 
@@ -1837,7 +1846,7 @@ Assignment records are retained after an assignment ends. Records should preserv
 
 Reassignment after an earlier assignment has ended creates a new assignment record rather than reactivating the old record.
 
-**Deferred consideration:** Recording who created or ended each assignment, and an associated reason, is not required as a finalized MVP requirement. This remains a potential enhancement.
+**Deferred consideration:** Recording who created or ended each assignment, and an associated reason, is not required as a finalized MVP requirement. This remains a potential enhancement. **Settled in part 27 November 2026 (§16.37, D-070) and 29 November 2026 (§16.51, D-084):** who ended an assignment is recorded, in `ended_by`, and the end is an instant with the local date it fell on; a reason is still not recorded — the record has no column for one, and this decision adds none.
 
 ### 15.3.7 Assignment departure and historical time
 
@@ -1849,7 +1858,7 @@ The existing rules for work performed before a volunteer leaves a project remain
 - The departure date is inclusive.
 - Entries for work after the effective departure boundary must not be accepted as valid project work.
 
-The exact timestamp storage and timezone semantics remain to be specified.
+**Resolved 29 November 2026 (§16.51, D-084):** an assignment's interval is two instants plus the organisation-zone dates they fell on, written once; a timestamped entry must end at the boundary instant or before it, within D-057's five-minute tolerance, and a duration-only entry may use the whole boundary date. The rules above are that decision's arithmetic.
 
 ### 15.3.8 Notifications
 
@@ -2315,9 +2324,9 @@ The following items remain unresolved. They should be addressed before or during
 
 **Flags (28 November 2026):** every still-open item below now carries the flag §17 defines — *Contract*, *Feature*, *Launch* or *Implementation* — so this list states what blocks drafting rather than leaving it to be inferred from the prose. A numbered item with no flag is settled, and says by which decision.
 
-**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. They are items 16, 17, 18, 23 and 24. Item 29 also carries the flag, but it is the drafting work itself rather than a gap in front of it.
+**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. They are items 16, 18, 23 and 24. Item 29 also carries the flag, but it is the drafting work itself rather than a gap in front of it.
 
-**Re-checked against D-077–D-082 (29 November 2026).** That re-check removed no item: those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17 and 24 are untouched by D-077–D-082 and stand as written. **Since that re-check (29 November 2026):** item 31 has left the gate list — D-083 (§16.50) decides its Contract half, so the gates are five — and the item stays open only for its `Launch` half, which does not gate drafting.
+**Re-checked against D-077–D-082 (29 November 2026).** That re-check removed no item: those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17 and 24 are untouched by D-077–D-082 and stand as written. **Since that re-check (29 November 2026):** two items have left the gate list — D-083 (§16.50) decides item 31's Contract half, so the gates fell to five, and D-084 (§16.51) decides item 17, so they are four. Item 31 stays open only for its `Launch` half, which does not gate drafting; item 17 is settled whole.
 
 ### Priority 1 — Time-entry lifecycle and approval
 
@@ -2369,7 +2378,7 @@ The following items remain unresolved. They should be addressed before or during
     entries are the author's or an administrator's.
 15. ~~Finalize whether volunteer and coordinator assignments use a generalized resource or separate resources.~~ **Resolved 27 November 2026 — a coordinator is a `project_coordinators` grant and never an assignment type, so there is no generalized assignment resource to design (§16.37, D-070).**
 16. **Contract** (for the requests; the entry half is settled). **Entry half settled 26 November 2026 (§16.32, D-065 rule 13):** departure changes nothing about a time entry — a pending entry stays pending and reviewable by the project's remaining coordinators and its administrators, an approved entry stays approved, and nothing is reassigned, auto-approved or auto-rejected when an assignment ends. **Still open: what departure does to the departed volunteer's pending assignment requests.** D-052 rule 1 says they cancel "under the existing departure rules", but those rules are written for archival (§16.9) and not for a departure, so the rule itself is still wanted.
-17. **Contract.** Finalize timestamp and timezone semantics for assignment boundaries.
+17. ~~**Contract.** Finalize timestamp and timezone semantics for assignment boundaries.~~ **Resolved 29 November 2026 (§16.51, D-084):** an assignment's interval is two instants plus the organisation-zone dates they fell on, written once and never recomputed; the end instant is whatever the ending act writes, and eligibility compares the entry's frozen work date to those frozen dates — date-level at the start, and for a timestamped entry its end instant against the boundary within D-057's five-minute tolerance — while a duration-only entry may use the whole boundary date, the inclusive date §5.5's owner chose. §16.37's deferral of the interval's column types is closed with it.
 18. **Contract.** Decide the membership-revocation rules and whether revoked memberships may be restored. **Vocabulary settled 27 November 2026 — a membership's status is `active`, `inactive` or `removed` (§16.37, D-070). Restoration answered 28 November 2026 (§16.48, D-081): nothing is restored — a removed person may rejoin, and the rejoin writes a new membership with the role an administrator gives it, never the old one. The revocation rules themselves remain open, which is what this item still carries. **Narrowed 29 November 2026:** the *effects* are settled — `removed` is a status that keeps the row, closes the role, ends every coordinator grant and makes the sessions unusable (§16.37 answer 1, D-070; D-051; §16.48 rule 7) — and what is missing is the *act*: who may remove an active membership and by what route. §16.46 rule 7 makes `DELETE /v1/memberships/{id}` pending-only and calls ending an active membership a departure, but no decision gives that departure a route or an authority, and `inactive` has no route either (§16.37, accepted costs).**
 
 ### Priority 4 — Entry deletion and operational details
@@ -2723,7 +2732,7 @@ Archiving is a dated boundary, not a deletion. The project is stamped with an ar
 
 **Rules:**
 
-- Eligibility is judged by date, not by current status. An entry whose work time falls before the archival instant remains valid however late it is submitted or synced; work in the archival instant's future is refused (D-011).
+- Eligibility is judged by date, not by current status. An entry whose work time falls before the archival instant remains valid however late it is submitted or synced; work in the archival instant's future is refused (D-011). **Amended 29 November 2026 (§16.51, D-084):** a duration-only entry dated the archival date is the one accepted exception — it carries no instant to compare, so the inclusive date applies — and approval is the only check on it; a timestamped entry is still refused when it ends after the instant, five minutes of clock tolerance aside.
 - Archival is one transaction. A half-archived project — assignments ended, timers still running — is worse than either end state.
 - The confirmation names what will happen: how many assignments end and how many pending requests will be cancelled. ~~How many running timers will be stopped~~ is dropped from the MVP's confirmation (D-048).
 - ~~Stopped timers produce a pre-filled draft on the volunteer's device and a notification, never an auto-submitted entry. The server holds the stopped session's elapsed time until one of that volunteer's clients collects it, because unsubmitted drafts are not server objects (§16.11, D-044). The volunteer decides whether to keep the time.~~ Superseded (D-048, §16.15) — there is no server-held timer session to hand over.
@@ -7044,7 +7053,7 @@ been told "nothing new" for ever, and nobody would have seen an error.
 
 **Decision in one line: PostgreSQL; one `local_anchor` per entry written at
 save time; migrations that add, fill and later remove, behind a version guard
-and a rehearsed restore; seven performance indexes and seven uniqueness rules — five and four when this was decided, raised by §16.40, §16.45, §16.46 and §16.47; and an install epoch in every cursor so a restore is visible to every client.**
+and a rehearsed restore; eight performance indexes and seven uniqueness rules — five and four when this was decided, raised by §16.40, §16.45, §16.46, §16.47 and §16.51; and an install epoch in every cursor so a restore is visible to every client.**
 
 **Rules.**
 
@@ -7135,7 +7144,7 @@ and a rehearsed restore; seven performance indexes and seven uniqueness rules �
    can drop a column as easily as a backward one. The real undo is the restore,
    which is why it is rehearsed.
 
-10. **Seven performance indexes and seven uniqueness rules, and no others.** **Amended 28 November 2026 (§16.45, D-078):** `enrolment_grants (code_hash)` is the fifth uniqueness rule, and being the lookup it forces, it adds no performance index.
+10. **Eight performance indexes and seven uniqueness rules, and no others.** **Amended 28 November 2026 (§16.45, D-078):** `enrolment_grants (code_hash)` is the fifth uniqueness rule, and being the lookup it forces, it adds no performance index.
     Each index is named to the query that forces it; the four unique rows are
     rules the engine enforces, not tuning knobs. **Amended 27 November 2026
     (§16.37, D-070):** the inventory gained three uniqueness constraints when
@@ -7153,6 +7162,7 @@ and a rehearsed restore; seven performance indexes and seven uniqueness rules �
 | `notifications (recipient_id, created_at DESC, id DESC)` | the mailbox (§16.35, §16.21) | one person's rows, newest first; `unreadOnly` filters rows this index has already narrowed |
 | `notifications (created_at)` | the retention sweep (§16.40): the unread clock and the window cap | the sweep reads every notification on every run, so this is a full-table range read rather than a filtered list; without it each daily run scans the largest growing table, at any instance size |
 | `notifications (read_at)` **partial** `WHERE read_at IS NOT NULL` | the sweep's read clock (§16.40) | only read rows have that clock, and the partial predicate keeps unread rows — the majority, since most notifications are never opened — out of an index that never needs them |
+| `volunteer_assignments (volunteer_id, project_id, starts_on)` | assignment eligibility (§16.51, D-084): every entry create, every date move and every imported row | one volunteer's assignments on one project, read as a date range; without it each check scans the whole table, which is the full-table read D-073 admitted two indexes for rather than a guess at a filter |
 | `notifications (recipient_id, type, subject_id, subject_version)` **unique** | exactly once per act (§16.35 rule 5) | the rule is enforced by the engine or it is not enforced. `subject_version` is `0`, never null, for the five request types: a unique index treats nulls as distinct, so a null there would let the same request be announced twice |
 | `memberships (user_id)` **unique, partial** `WHERE status <> 'removed'` | one live membership per person (§16.37 answer 1) | a removed row is retained (D-052) and a rejoin adds a new one, so the predicate, not the column, is what makes a person have one membership at a time |
 | `users (lower(email))` **unique, partial** `WHERE anonymised_at IS NULL` | a real address is never blocked by an anonymised placeholder (D-052's accepted cost) | case-folded because the same address in two cases is one address; partial because the placeholder must be allowed to repeat |
@@ -7166,12 +7176,18 @@ sixth uniqueness rule. The table above is thirteen rows; the performance count
 stays seven, because the new rule is the lookup and no other read of a ticket
 exists. **Amended 28 November 2026 (D-080, §16.47):** `sign_in_requests
 (request_token_hash)` is the seventh and the table is fourteen rows, still with
-seven performance indexes, for the same reason. **Amended 28 November 2026
+the performance count unchanged, for the same reason. **Amended 28 November 2026
     (D-082, §16.49):** that index is now the lookup for two calls, not one — the
     status poll and the session collector of the same request — so the two calls read
     one row by one path and the inventory does not move. **Amended 28 November 2026
 (D-082, §16.49):** `sign_in_requests` is renamed `access_requests`; the rename
 adds no rule and no index, so the inventory stays at seven and fourteen.
+
+**Amended 29 November 2026 (D-084, §16.51):**
+`volunteer_assignments (volunteer_id, project_id, starts_on)` is the eighth
+performance index — one volunteer's rows on one project, read as a date range on
+every entry write and every imported row. The inventory is eight performance
+indexes and seven uniqueness rules.
 
 11. **What is deliberately not indexed.** `hasConflict` and `conflicts`
     (§16.29) are computed by comparing pairs of rows; no column exists to
@@ -7191,7 +7207,7 @@ adds no rule and no index, so the inventory stays at seven and fourteen.
     indexes are admitted by a measurement, not by taste:** the query plan showing a
     sequential scan at a named row count, and one sentence on what the extra
     index costs every write. That rule is what keeps the performance inventory at
-seven.
+eight.
 
 12. **The cursor carries an install epoch.** D-037's payload gains `e`: an
     integer held beside the change counter and bumped whenever the database is
@@ -7543,7 +7559,7 @@ made by a migration, a console or a future route nobody has written yet.
 | `projects` | `id`, `name`, `created_by`, `archived_at` | `name` non-empty; no uniqueness | answer 3 |
 | `activities` | `id`, `project_id`, `name`, `archived_at` | `project_id NOT NULL`; `name` non-empty | this `NOT NULL` is what lets `time_entries` drop `project_id` (answer 5) |
 | `project_coordinators` | as D-051 already fixed them | partial unique `(project_id, user_id) WHERE ended_at IS NULL`; `ended_at` and `ended_by` set together; `granted_at <= ended_at` when ended | one active grant per person per project, and a grant that cannot claim to have ended without saying who ended it |
-| `volunteer_assignments` | `id`, `volunteer_id`, `project_id`, the interval's start and end, `ended_by` | both foreign keys `RESTRICT`; end not before start; `ended_at` and `ended_by` set together; no overlap rule | the assignment interval's column types wait for §13 item 4; the shape is fixed and the eligibility arithmetic is not |
+| `volunteer_assignments` | `id`, `volunteer_id`, `project_id`, `started_at`, `ended_at`, `ended_by`, `starts_on`, `ends_on` | both foreign keys `RESTRICT`; `ended_at` and `ended_by` set together; `ends_on` set exactly when `ended_at` is; `ends_on >= starts_on`; `ended_at >= started_at`; no overlap rule | §16.51 (D-084) fixes the types the shape was waiting on: the instants are the boundary and the acts that wrote it, the dates are their organisation-zone projections frozen at write, and eligibility compares the entry's frozen work date to them. Overlap stays permitted, so an active assignment and a new one may cover the same day |
 | `assignment_requests` | `id`, `volunteer_id`, `project_id`, `status`, `requested_at`, `decided_at`, `decided_by` | `status IN ('pending','approved','rejected','withdrawn')`; `(status = 'pending') = (decided_at IS NULL)`; `decided_at` and `decided_by` set together; partial unique `(volunteer_id, project_id) WHERE status = 'pending'` | answer 7, plus a decision that cannot be undated. A withdrawal stamps both fields with the volunteer, because a null there would read as "never decided" |
 | `time_entries` | `id`, `volunteer_id`, `activity_id`, `activity_description`, `started_at`, `ended_at`, `duration_seconds`, `local_anchor`, `notes`, `approval_status`, `submitted_at`, `approved_at`, `rejected_at`, `reviewed_by`, `rejection_reason`, `deleted_at`, `deleted_by`, `delete_reason`, `change_seq`, `version` | the five groups of checks below | the entry is where the record's rules meet, and none of them may depend on a route remembering |
 | `notifications` | `id`, `recipient_id`, `type`, `subject_id`, `subject_version`, `created_at`, `read_at` | `type` in D-068's eleven; unique `(recipient_id, type, subject_id, subject_version)`; `recipient_id` foreign key `RESTRICT` | exactly once per act (D-068 rule 5), and a mailbox that cannot outlive the person it was addressed to |
@@ -10493,6 +10509,230 @@ instance that cannot serve a client says so in one line rather than half-answeri
 adds no route, audit action, notification type, index or unauthenticated route — §16.23's
 nine and §16.36's seven stand — and it records itself in the §12 register.
 
+## 16.51 Assignment boundaries: two instants, the days they fell on, and the arithmetic between them
+
+**Confirmed decision (D-084) — 29 November 2026.**
+
+Item 17 left one sentence to settle: §5.5's own open detail, that "the precise
+meaning of 'effective end time' must be consistent with the assignment's time zone
+and timestamp model". Three other places were waiting on it — §16.9 ends assignments
+"with an effective end time equal to the archival instant", §16.24's eligibility rule
+speaks of a work date inside a period, and §16.37 defers the assignment interval's
+column types to §13 item 4. A date alone cannot answer it: archival happens at an
+instant, and §5.5's example turns on 5:00 PM. An instant alone cannot either: an
+entry's work date is frozen when it is written (D-069 rule 4), so a boundary derived
+at read time would drift out of step with the dates it is compared against.
+
+**The decision in one line: an assignment's interval is two instants plus the
+organisation-zone dates those instants fell on, written once and never recomputed;
+eligibility compares the entry's frozen work date to those frozen dates, and a
+timestamped entry's end to the boundary instant.**
+
+**Rules.**
+
+1. **The columns.** `volunteer_assignments` carries `started_at timestamptz NOT
+   NULL`, `ended_at timestamptz NULL`, `ended_by uuid NULL`, `starts_on date NOT
+   NULL` and `ends_on date NULL`, in place of §16.37's "the interval's start and
+   end". `ended_at` and `ended_by` are set together (D-070's rule, kept); `ends_on`
+   is set exactly when `ended_at` is; `ends_on >= starts_on` and `ended_at >=
+   started_at`.
+
+2. **The dates are written once, in the organisation's zone, and never
+   recomputed.** `starts_on` is the organisation-zone calendar date of
+   `started_at`; `ends_on` that of `ended_at`. The server writes both in the same
+   statement as the instants, never accepts them from a client, and never derives
+   them at read. This is D-069 rule 4's discipline at the second place a local date
+   is stored: an October boundary must not move when the zone is changed in
+   December, exactly as an October entry's anchor does not. There is no periodic
+   divergence job for them, unlike the anchor (§16.36 rule 3): after a zone change
+   the comparison such a job would make is the wrong one, so the projection is
+   validated at write and the constraints are the whole check.
+
+3. **The boundary instant is whatever the ending act writes.** Under §5.4 an
+   assignment ends at a self-service departure, at a coordinator's approval of a
+   request, or at archival (§16.9); each already produces an instant, and that is
+   the value written. The schema does not forbid an earlier value: if item 16's
+   departure request later carries an agreed effective date, the approval writes
+   that instant and `ends_on` stays its local date, with no column change.
+   **Consequence, stated rather than left to be discovered:** because §5.4 keeps
+   the assignment active until approval, an approval that lags the agreed last day
+   by ten days leaves those ten days eligible. The volunteer was still assigned, so
+   that is the correct reading, but it is not the reading "agreed departure date"
+   invites.
+
+4. **Date-level start, instant-level end for timestamped work.** An assignment
+   covers work date `d` on its project when `starts_on <= d` and (`ends_on IS NULL`
+   or `d <= ends_on`). A timestamped entry is additionally refused when its
+   `endedAt` is after `ended_at`. A duration-only entry has no instant to test. The
+   end asymmetry is §5.5's own: the departure date is inclusive for a date-only
+   entry and bounded by the time for a timestamped one. The start is date-level for
+   a different reason — an assignment's start is an approval, not a work boundary,
+   so approving someone at 14:00 must not discard the shift they worked that
+   morning — while its end is a revocation, after which the project no longer
+   sanctions hours.
+
+5. **The five-minute tolerance applies at the boundary too.** D-057 rule 4 accepts
+   an instant up to five minutes ahead of the server clock, because refusing
+   someone who submits the instant they stop costs more than three minutes of
+   recorded time. The same tolerance is part of the end test, so a volunteer who
+   stops the clock at 17:02 on the day an assignment ended at 17:00 is not refused
+   for the two minutes that made the entry recordable. One number in both rules, or
+   they disagree at the one moment they meet.
+
+6. **Eligibility is the covering row, never a status.** Any one assignment row on
+   the entry's project whose interval covers the work satisfies rule 4; overlapping
+   assignments are permitted (D-070 holds no overlap rule), and a row that has
+   ended still covers the dates it covered. Archival writes `ended_at =
+   archived_at`, `ends_on` its local date and `ended_by` the archiving
+   administrator (§16.9), and restoration revives nothing (D-042, D-043), so one
+   row answers "why did this end" and "was this date eligible" without a status
+   check or a second table.
+
+7. **A duration-only entry on a boundary date gets the whole date, including after
+   the boundary.** §5.5's owner decision made the departure date inclusive; §16.9's
+   "work in the archival instant's future is refused" now carries the exception
+   explicitly, because the same rule follows at archival. The exposure is real and
+   is not argued away: a volunteer whose assignment ended at 17:00, or whose
+   project was archived at noon, may record a duration-only entry for that whole
+   date, up to D-046's 24-hour ceiling, and nothing in the shape can tell where in
+   the day the work fell. It cannot be closed without reversing the owner's
+   inclusive-date decision, and refusing the date outright would discard the
+   ordinary "three hours that morning" entry the rule exists to keep. **Approval is
+   the control:** a reviewer has the work date, the assignment's dates and
+   `submittedAt` on the same decision, the same posture D-047 takes for an overlap.
+
+8. **A correction is judged by the same arithmetic.** Moving an entry's work date,
+   or either instant, re-runs rule 4 against the assignment history (D-057 rule 9);
+   a date that leaves coverage is `409 DATE_NOT_ELIGIBLE`, and the import runs the
+   same check per row (D-075). Nothing here is loosened for an administrator.
+
+9. **A coordinator grant keeps a bare instant.** D-051's
+   `project_coordinators.ended_at` gains no date projection: a grant is permission,
+   and no eligibility is decided by the date it ended. The two tables look alike
+   and are deliberately not the same.
+
+10. **The read shape carries both, and ending an assignment carries no date.** An
+    assignment reads as `{ startedAt, startsOn, endedAt, endsOn }` — instants for
+    the audit line, dates for the boundary — and a client renders the stored date
+    rather than converting the instant again. The ending act takes no date in its
+    request, because today's acts produce their own instant (rule 3).
+
+11. **One index is admitted, and the inventory becomes eight.** Eligibility is a
+    lookup on `volunteer_assignments (volunteer_id, project_id, starts_on)`, run for
+    every entry create, every edit that moves a date and every imported row;
+    without it each of those scans the whole table. That is the full-table read
+    D-073 admitted two `notifications` indexes for rather than a guess about a
+    filter, and it is admitted on the same basis: the scan is certain, not
+    hypothetical. Archival's fan-out by `project_id` still scans, and is accepted —
+    one administrative act, not a hot path, and a second index for it would be the
+    guess this rule refuses.
+
+**The shape.**
+
+```sql
+ALTER TABLE volunteer_assignments
+  ADD COLUMN started_at timestamptz NOT NULL,
+  ADD COLUMN ended_at   timestamptz,
+  ADD COLUMN ended_by   uuid REFERENCES users (id) ON DELETE RESTRICT,
+  ADD COLUMN starts_on  date NOT NULL,
+  ADD COLUMN ends_on    date,
+  ADD CONSTRAINT assignment_end_pair
+    CHECK ((ended_at IS NULL) = (ended_by IS NULL)),
+  ADD CONSTRAINT assignment_end_date_pair
+    CHECK ((ended_at IS NULL) = (ends_on IS NULL)),
+  ADD CONSTRAINT assignment_interval_ordered
+    CHECK (ended_at >= started_at AND ends_on >= starts_on);
+```
+
+An existing database adds the columns nullable, fills them from the rows it has,
+and tightens the constraints in a later migration, in D-069's add-fill-remove
+order.
+
+```json
+{
+  "id": "3f9c2b41-…",
+  "projectId": "b7d2…",
+  "startedAt": "2026-09-03T13:02:00Z",
+  "startsOn": "2026-09-03",
+  "endedAt": "2026-10-25T17:00:00Z",
+  "endsOn": "2026-10-25"
+}
+```
+
+**Worked cases.** Dee's assignment on the pantry project started on 3 September and
+ended at 5:00 PM on 25 October, organisation time:
+
+| Case | Result |
+|---|---|
+| Timestamped entry 25 Oct, 13:00–16:30 | Eligible — it ends before the boundary |
+| Timestamped entry 25 Oct, 13:00–17:30 | Refused `409 DATE_NOT_ELIGIBLE` — the work date is covered, the end instant is not |
+| Timestamped entry 25 Oct, 17:00–17:30 | Refused — it starts at the boundary and ends after it |
+| Timestamped entry 24 Oct, 23:00–01:00 | Eligible — it ends on the 25th at 01:00, before the boundary |
+| Duration-only entry on 25 Oct, 3 hours | Eligible — the inclusive date (rule 7) |
+| Duration-only entry on 26 Oct | Refused — after `ends_on` |
+| Timestamped entry 3 Sep, 09:00–12:00, for an assignment approved at 14:00 that day | Eligible — the start is date-level (rule 4) |
+| Ongoing assignment, `ends_on` null | No past bound from the assignment; D-057's five-minute future rule still applies |
+| The zone changes from `Europe/London` to `Europe/Paris` in December | The October row still reads `endsOn` 25 Oct; an assignment created in December uses Paris |
+
+**Considered and rejected:**
+
+- **Instants only, the date derived at read.** One column per boundary and no
+  projection to keep honest. But an entry's `workDate` is frozen (D-069), so after a
+  zone change a frozen date is compared against a moving one: an entry that was
+  eligible becomes ineligible when it is revalidated, months after it was approved.
+  Two frozen facts stay consistent; one frozen and one derived cannot.
+- **Local dates only.** The simplest row, and enough for eligibility. But §16.9 needs
+  an instant to archive against, §5.5's own example turns on 5:00 PM, and a
+  timestamped entry could claim the whole departure day — the rule the owner
+  deliberately did not choose.
+- **A local date and a wall-clock time, no zone or instant.** Matches how a departure
+  is described out loud ("five o'clock on the 25th"). Ambiguous or non-existent
+  twice a year, and it duplicates what the instants already fix.
+- **A periodic divergence job over the dates.** Copying §16.36 rule 3's anchor check.
+  It would compare stored dates against the zone currently configured, so after a
+  zone change it reports every old row as a defect — the rows rule 2 exists to
+  protect. Validation at write has no such failure mode.
+- **Refusing duration-only entries on a boundary date.** Closes rule 7's exposure. It
+  also discards the ordinary morning shift whose total the volunteer remembers and
+  whose times they do not, which is the case the inclusive date was chosen for, and
+  it contradicts §5.5's own example.
+- **No index until a measurement.** D-069 rule 11 asks for a query plan showing a
+  sequential scan at a named row count. Here the scan is not a filter that might be
+  selective; it is the whole table on the write path, which is D-073's case in a
+  sharper form. A cheap btree is the smaller decision.
+
+**Accepted consequences:**
+
+- Each boundary is stored twice, and the date cannot be recomputed: a zone change
+  leaves old rows reading in the zone they were made in.
+- With a date-level start and an inclusive end date, an assignment created and ended
+  on the same local day covers that whole day for date-only work. Approval is the
+  only check on a duration-only claim.
+- Approval lag extends eligibility to the approval instant (rule 3), so a slow
+  coordinator is a slow boundary.
+- A volunteer abroad is judged by the organisation's calendar; "today" on their phone
+  can be the organisation's yesterday.
+- One more index on a table that gains a row per placement, and archival's fan-out
+  still scans it.
+
+**Left open:** who may end an assignment and by what route — item 18's act, and what a
+ departure does to the volunteer's pending assignment requests (item 16). Whether item
+16's approval ever carries an agreed effective date earlier than itself, which rule 3
+allows without a column change. Whether a suspension pauses eligibility, which awaits
+a route for `inactive` (§16.37's accepted costs). And a future-dated end, which would
+need a rule for what eligibility means between the act and the date — not a column.
+
+**Resolves and amends.** It closes §15.12 item 17 — the last Contract gap in the
+assignment model — and §13 item 4, which asked the same question in the older list, so
+the list of Contract gates falls from five to four. It closes §5.5's open detail,
+§15.3.7's "remain to be specified" and §16.37's deferral of the interval's column
+types, and replaces that row. It resolves §15.3.6's deferred note about recording who
+ended an assignment, which D-070 had already overruled in the table. It amends §16.36
+rule 10 with an eighth performance index and the inventory count that follows, and
+§16.9's eligibility bullet with the duration-only exception at the archival date. It
+adds no route, error code, audit action, notification type or unauthenticated route —
+§16.23's nine and §16.36's eight stand — and it records itself in the §12 register.
+
 ------------------------------------------------------------------------
 # 17. Decision backlog: gaps not yet raised
 
@@ -10520,7 +10760,7 @@ Backlog items carry **B** identifiers, not **D** identifiers, because nothing wa
 | **B12** | Mutation response shapes: whether writes return the updated resource, and whether archival returns counts of what it affected | **Contract** | **Resolved — D-055 (§16.22).** Every mutation returns the changed resource in its read shape; creates are `201` + `Location`, replays `200` + `Idempotency-Replay` (by client id or by the uniqueness constraint), `409` keeps D-049's `current` copy, no mutation returns counts, and archival's impact comes from a confirmation read. Deletion is the only `204` |
 | **B13** | Rate limits, payload caps and `requestId` propagation: limits, `details.errors` array caps, where the request ID originates and how it reaches logs | **Contract** | **Resolved — D-053 (§16.20).** Every response carries a server-minted UUIDv7 `X-Request-Id`; an inbound id is never adopted; an optional `X-Client-Request-Id` is logged and echoed only; token buckets of 300/min (burst 60) per user and 60/min (burst 10) per address; a 1 MiB body cap with `413`; `details.errors` capped at 100 with `truncated` |
 | **B14** | Session model: token lifetime, refresh, revocation, MFA, lockout, CSRF for cookie sessions, CORS for a browser client | **Contract** | **Resolved — D-056 (§16.23).** Bearer tokens on every business route and no cookie, because the MVP has no browser client; a 30-minute access token, a single-use rotating refresh token with a 120-second replay grace, a 90-day idle and a 180-day absolute limit, and `sid` checked on every request so a revocation lands on the next call. Sessions are listed and ended from the phone, every authentication failure is the same `401 UNAUTHENTICATED`, and MFA is deferred. **Amended 28 November 2026 (D-078, §16.45):** the credential is an administrator-issued enrolment grant redeemed once per device, which replaces the sign-in route; the idle limit becomes 180 days and the absolute limit 400. **Amended 28 November 2026 (D-079, §16.46):** self-registration returns behind a join ticket; the registration mints a session scoped to a `pending` membership, so §3.2's requirement holds as a status rather than as a route check, and the API gains two unauthenticated routes. **Amended 28 November 2026 (D-080, §16.47):** a sign-in ticket adds two more, and a member's route back in is a request an administrator approves, not a registration |
-| **B15** | Database engine, migrations and index strategy, including the composite index D-038's keyset ordering requires and the `change_seq` index §16.31's feed needs | **Implementation** | §15.12 item 28 named the schema; the operational half was unlisted. **Resolved — D-069 (§16.36).** PostgreSQL; one stored `local_anchor` instead of a derived date and time, so the order, the date filter and the cursor read one value; add-fill-remove migrations with a version guard, a boot-time advisory lock and a rehearsed restore; seven performance indexes plus seven uniqueness rules, two of the indexes added by §16.40, the fifth rule by §16.45, the sixth by §16.46 and the seventh by §16.47; and an install epoch in every cursor so a restore forces a re-sync; the per-table constraints are recorded in §16.37 (D-070) |
+| **B15** | Database engine, migrations and index strategy, including the composite index D-038's keyset ordering requires and the `change_seq` index §16.31's feed needs | **Implementation** | §15.12 item 28 named the schema; the operational half was unlisted. **Resolved — D-069 (§16.36).** PostgreSQL; one stored `local_anchor` instead of a derived date and time, so the order, the date filter and the cursor read one value; add-fill-remove migrations with a version guard, a boot-time advisory lock and a rehearsed restore; eight performance indexes plus seven uniqueness rules, two of the indexes added by §16.40 and the eighth by §16.51, the fifth rule by §16.45, the sixth by §16.46 and the seventh by §16.47; and an install epoch in every cursor so a restore forces a re-sync; the per-table constraints are recorded in §16.37 (D-070) |
 | **B16** | Backdating window: how far in the past an entry may be dated or submitted | **Contract** | **Resolved — D-057 (§16.24).** No maximum age and no submission deadline: the work date must be covered by the volunteer's assignment and must not fall in an archived interval (`409 DATE_NOT_ELIGIBLE`), and the only clock rule is a five-minute tolerance on future instants (`400 VALIDATION_FAILED` carrying the field code `DATE_IN_FUTURE`) plus one day for a duration-only work date. Lateness is read from `submittedAt` rather than stored as a flag |
 | **B17** | Daily or weekly maximum hours, separate from the per-entry ceiling | **Feature** | Surfaced while taking up B1 and set aside; affects validation and reporting, not the record shape |
 | **B18** | Break deduction: whether a shift records a break that is subtracted, rather than net time as two entries | **Feature** | Surfaced while taking up B1 and set aside; a break field is a derived quantity that can disagree with the timestamps |
@@ -10542,6 +10782,6 @@ rounding each have one set of hours to act on. The audit trail is settled too (�
 
 **What must land before contract drafting.** B1, B2 and B16 were unavoidable, and all three are settled (§16.13, §16.14, §16.24), so the contract was unblocked on 27 November 2026. B20 blocked it again for part of 28 November 2026, until D-075 (§16.42) decided the MVP's import — its route, payload, error codes and attribution rules. Every item in this table is now settled or deferred by scope. B3 was on that list and has left it with the server timer (D-048); it returns if that feature does. B14 has left it too (§16.23): the session model is the whole of what the authentication routes needed. B8 has left that list (§16.21), the other collection routes now having a shape to be drafted against, and B13 has left it too (§16.20); B12 has left it as well (§16.22), every mutation now having a shape. B10 has left that list too (§16.35), so the mailbox's routes, rows and two indexes were part of B15's work, and B11's trail joined it with §16.34. All of it is now decided (§16.36, D-069), which is why this list is closed. B7 has left that list (§16.19).
 
-**Amended 29 November 2026.** This table is no longer the whole of what stands between the record and a contract. It is closed, but §15.12 still carries five Contract-flagged items — 16, 17, 18, 23 and 24 — and those, not anything here, are what must land before drafting. Item 31 has left that list (§16.50, D-083), and B3 remains deferred by scope.
+**Amended 29 November 2026.** This table is no longer the whole of what stands between the record and a contract. It is closed, but §15.12 still carries four Contract-flagged items — 16, 18, 23 and 24 — and those, not anything here, are what must land before drafting. Items 31 and 17 have left that list (§16.50, D-083; §16.51, D-084), and B3 remains deferred by scope.
 
-**Order proposed:** none — the backlog is closed again. It closed on 27 November 2026 (B15, §16.36, D-069), reopened for the one item the import's return to scope created, and closed on 28 November 2026 when D-075 answered it (§16.42); B3 stays deferred by scope (D-048) and B17–B19 remain features. What remains is §15.12's five Contract-flagged items and then item 29's drafting, the table-by-table constraints having landed in §16.37 (D-070).
+**Order proposed:** none — the backlog is closed again. It closed on 27 November 2026 (B15, §16.36, D-069), reopened for the one item the import's return to scope created, and closed on 28 November 2026 when D-075 answered it (§16.42); B3 stays deferred by scope (D-048) and B17–B19 remain features. What remains is §15.12's four Contract-flagged items and then item 29's drafting, the table-by-table constraints having landed in §16.37 (D-070).
