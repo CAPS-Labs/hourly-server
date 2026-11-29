@@ -19,7 +19,7 @@ reviews them according to the organisation's policy.
 There is no application code yet — no `src/` directory, no routes, no database
 schema in the repo. `DESIGN_DOC.md` (≈10,500 lines) is the project's only source of
 truth: a living decision record, not a finished API specification. It holds
-decisions D-001–D-084, the outstanding-decisions list maintained at the head of
+decisions D-001–D-085, the outstanding-decisions list maintained at the head of
 §16, and a backlog of gaps never yet raised as B1–B20 in §17.
 
 Read the design doc before writing any code. Most of what follows is a summary of
@@ -133,13 +133,13 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 - **Contract drafting itself** — §17's backlog is closed, so the drafting work is
   §15.12 item 29: endpoint paths, HTTP methods, DTOs, validation rules and error codes.
-- **§15.12 items that gate the contract** (four), each only for the part named:
-  departure's effect on pending assignment requests (16; entries are settled by D-065),
+- **§15.12 items that gate the contract** (three), each only for the part named:
   the act of removing an active membership (18; removal's effects and restoration are
   settled — a rejoin writes a new membership, D-081), the profile field set and how an
   address or name changes (23; verification is settled as nonexistent, D-078 and D-079),
   and policy changes on pending assignment requests (24). Assignment-boundary timestamps
-  and the interval's types are settled by D-084.
+  and the interval's types are settled by D-084; departure's effect on pending assignment
+  requests is settled by D-085, which adds `cancelled` as a fifth request status.
 - **Item 31's other half**: the `/v1` compatibility and deprecation policy is decided
   (D-083), but security controls, deployment, backups and monitoring are still open — they
   are flagged `Launch`, so they gate real data rather than the contract.
@@ -148,4 +148,4 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 ---
 
-Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-084. No code has been reviewed against this summary.
+Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-085. No code has been reviewed against this summary.

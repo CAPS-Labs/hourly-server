@@ -1300,7 +1300,7 @@ release that speaks the successor, announced in `Deprecation` and `Sunset` heade
 `Hourly-API-Version` on every response and before a credential is spent, and afterwards
 answering `410 API_VERSION_RETIRED` with the supported versions on every path before
 authentication; a client keeps its offline queue across the update, and one code keeps
-one meaning across versions (§16.50). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
+one meaning across versions (§16.50). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
 section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until decided. The **D-032** row above is now answered: see D-041. This register should be reconciled with §§15–16 when the document is next consolidated. **Amended 28 November 2026 (D-078, §16.45):** D-004 is superseded — there is no self-registration — **and amended again 28 November 2026 (D-079, §16.46):** it exists in one shape, behind a join ticket, creating a pending membership and a session that reaches nothing — and D-005's credential is settled as an administrator-issued enrolment grant, so both rows read as history.
 
 ## 13. Outstanding decisions and recommended order
@@ -1510,6 +1510,13 @@ Confirmed MVP decision: A pending volunteer assignment request remains pending u
 3. The volunteer withdraws it.
 
 There is no automatic expiry of pending requests in the MVP. Expiry may be reconsidered in a future update.
+
+**Amended 29 November 2026 (§16.52, D-085):** the three outcomes above are not
+the whole list. A pending request also ends — as `cancelled` — when the project
+is archived (§16.9, D-042) or when the volunteer's membership ends (§16.38,
+D-052 rule 1), each written by that act in its own transaction and attributed to
+the person who performed it. There is still no expiry, and presence on this list
+is still not a decision by the volunteer.
 
 4.2 Duplicate requests
 
@@ -2324,9 +2331,9 @@ The following items remain unresolved. They should be addressed before or during
 
 **Flags (28 November 2026):** every still-open item below now carries the flag §17 defines — *Contract*, *Feature*, *Launch* or *Implementation* — so this list states what blocks drafting rather than leaving it to be inferred from the prose. A numbered item with no flag is settled, and says by which decision.
 
-**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. They are items 16, 18, 23 and 24. Item 29 also carries the flag, but it is the drafting work itself rather than a gap in front of it.
+**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. They are items 18, 23 and 24. Item 29 also carries the flag, but it is the drafting work itself rather than a gap in front of it.
 
-**Re-checked against D-077–D-082 (29 November 2026).** That re-check removed no item: those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17 and 24 are untouched by D-077–D-082 and stand as written. **Since that re-check (29 November 2026):** two items have left the gate list — D-083 (§16.50) decides item 31's Contract half, so the gates fell to five, and D-084 (§16.51) decides item 17, so they are four. Item 31 stays open only for its `Launch` half, which does not gate drafting; item 17 is settled whole.
+**Re-checked against D-077–D-082 (29 November 2026).** That re-check removed no item: those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17 and 24 are untouched by D-077–D-082 and stand as written. **Since that re-check (29 November 2026):** three items have left the gate list — D-083 (§16.50) decides item 31's Contract half, so the gates fell to five; D-084 (§16.51) decides item 17, so they are four; and D-085 (§16.52) decides item 16, so they are three. Item 31 stays open only for its `Launch` half, which does not gate drafting; items 16 and 17 are settled whole.
 
 ### Priority 1 — Time-entry lifecycle and approval
 
@@ -2377,7 +2384,7 @@ The following items remain unresolved. They should be addressed before or during
     entry's project rather than the author's current assignment; project-less
     entries are the author's or an administrator's.
 15. ~~Finalize whether volunteer and coordinator assignments use a generalized resource or separate resources.~~ **Resolved 27 November 2026 — a coordinator is a `project_coordinators` grant and never an assignment type, so there is no generalized assignment resource to design (§16.37, D-070).**
-16. **Contract** (for the requests; the entry half is settled). **Entry half settled 26 November 2026 (§16.32, D-065 rule 13):** departure changes nothing about a time entry — a pending entry stays pending and reviewable by the project's remaining coordinators and its administrators, an approved entry stays approved, and nothing is reassigned, auto-approved or auto-rejected when an assignment ends. **Still open: what departure does to the departed volunteer's pending assignment requests.** D-052 rule 1 says they cancel "under the existing departure rules", but those rules are written for archival (§16.9) and not for a departure, so the rule itself is still wanted.
+16. ~~**Contract** (for the requests; the entry half is settled).**~~ **Entry half settled 26 November 2026 (§16.32, D-065 rule 13):** departure changes nothing about a time entry — a pending entry stays pending and reviewable by the project's remaining coordinators and its administrators, an approved entry stays approved, and nothing is reassigned, auto-approved or auto-rejected when an assignment ends. **Request half settled 29 November 2026 (§16.52, D-085):** a project departure cancels no request, a membership ending cancels every pending one in the transaction that ends it, and the fifth status `cancelled` names the act's actor, not the volunteer.
 17. ~~**Contract.** Finalize timestamp and timezone semantics for assignment boundaries.~~ **Resolved 29 November 2026 (§16.51, D-084):** an assignment's interval is two instants plus the organisation-zone dates they fell on, written once and never recomputed; the end instant is whatever the ending act writes, and eligibility compares the entry's frozen work date to those frozen dates — date-level at the start, and for a timestamped entry its end instant against the boundary within D-057's five-minute tolerance — while a duration-only entry may use the whole boundary date, the inclusive date §5.5's owner chose. §16.37's deferral of the interval's column types is closed with it.
 18. **Contract.** Decide the membership-revocation rules and whether revoked memberships may be restored. **Vocabulary settled 27 November 2026 — a membership's status is `active`, `inactive` or `removed` (§16.37, D-070). Restoration answered 28 November 2026 (§16.48, D-081): nothing is restored — a removed person may rejoin, and the rejoin writes a new membership with the role an administrator gives it, never the old one. The revocation rules themselves remain open, which is what this item still carries. **Narrowed 29 November 2026:** the *effects* are settled — `removed` is a status that keeps the row, closes the role, ends every coordinator grant and makes the sessions unusable (§16.37 answer 1, D-070; D-051; §16.48 rule 7) — and what is missing is the *act*: who may remove an active membership and by what route. §16.46 rule 7 makes `DELETE /v1/memberships/{id}` pending-only and calls ending an active membership a departure, but no decision gives that departure a route or an authority, and `inactive` has no route either (§16.37, accepted costs).**
 
@@ -2722,7 +2729,7 @@ Archiving is a dated boundary, not a deletion. The project is stamped with an ar
 |---|---|
 | Volunteer assignments | End with an effective end time equal to the archival instant, using the existing assignment-end field (§5.5). Rows are retained, never deleted |
 | Coordinator assignments | Not ended. They remain the project's management relationship, which is what lets the coordinator who archived it restore it (§16.6) |
-| Pending assignment requests | Cancelled with outcome `cancelled: project archived`; the requester is notified; the request record is retained |
+| Pending assignment requests | Cancelled with status `cancelled` and `decided_by` the archiving actor (§16.52, D-085); the requester is notified; the request record is retained |
 | Pending time entries | Unchanged, and still reviewable and approvable. Archival blocks new entries, not decisions about existing ones |
 | Drafts and offline queues | Accepted when the work falls before the archival instant |
 | Running timers | ~~Stopped server-side at the archival instant; the elapsed time is held and offered to the volunteer's device as a pre-filled draft awaiting confirmation (§16.11, D-044)~~ Superseded — there is no server timer in the MVP (D-048, §16.15). A device-local stopwatch is the volunteer's own state, untouched by archival |
@@ -3712,7 +3719,9 @@ leaving this paragraph to promise anonymity.
 
 1. **A membership ends; the account persists.** The role closes, every
    `project_coordinators` grant ends at that instant (D-051), and pending
-   assignment requests cancel under the existing departure rules. The person
+   assignment requests cancel under the existing departure rules — now §16.52
+   (D-085): every one of them becomes `cancelled` in the transaction that ends
+   the membership, with `decided_by` naming the administrator. The person
    can no longer authenticate into anything operational. Re-joining creates a
    new membership and needs a new grant.
 2. **Erasure pseudonymises the user row in place.** One administrator performs
@@ -7560,7 +7569,7 @@ made by a migration, a console or a future route nobody has written yet.
 | `activities` | `id`, `project_id`, `name`, `archived_at` | `project_id NOT NULL`; `name` non-empty | this `NOT NULL` is what lets `time_entries` drop `project_id` (answer 5) |
 | `project_coordinators` | as D-051 already fixed them | partial unique `(project_id, user_id) WHERE ended_at IS NULL`; `ended_at` and `ended_by` set together; `granted_at <= ended_at` when ended | one active grant per person per project, and a grant that cannot claim to have ended without saying who ended it |
 | `volunteer_assignments` | `id`, `volunteer_id`, `project_id`, `started_at`, `ended_at`, `ended_by`, `starts_on`, `ends_on` | both foreign keys `RESTRICT`; `ended_at` and `ended_by` set together; `ends_on` set exactly when `ended_at` is; `ends_on >= starts_on`; `ended_at >= started_at`; no overlap rule | §16.51 (D-084) fixes the types the shape was waiting on: the instants are the boundary and the acts that wrote it, the dates are their organisation-zone projections frozen at write, and eligibility compares the entry's frozen work date to them. Overlap stays permitted, so an active assignment and a new one may cover the same day |
-| `assignment_requests` | `id`, `volunteer_id`, `project_id`, `status`, `requested_at`, `decided_at`, `decided_by` | `status IN ('pending','approved','rejected','withdrawn')`; `(status = 'pending') = (decided_at IS NULL)`; `decided_at` and `decided_by` set together; partial unique `(volunteer_id, project_id) WHERE status = 'pending'` | answer 7, plus a decision that cannot be undated. A withdrawal stamps both fields with the volunteer, because a null there would read as "never decided" |
+| `assignment_requests` | `id`, `volunteer_id`, `project_id`, `status`, `requested_at`, `decided_at`, `decided_by` | `status IN ('pending','approved','rejected','withdrawn','cancelled')`; `(status = 'pending') = (decided_at IS NULL)`; `decided_at` and `decided_by` set together; partial unique `(volunteer_id, project_id) WHERE status = 'pending'` | answer 7, plus a decision that cannot be undated. A withdrawal stamps both fields with the volunteer, because a null there would read as "never decided"; a cancellation stamps them with the act that archived the project or ended the membership (§16.52, D-085), so the fifth status cannot be mistaken for the volunteer's own withdrawal |
 | `time_entries` | `id`, `volunteer_id`, `activity_id`, `activity_description`, `started_at`, `ended_at`, `duration_seconds`, `local_anchor`, `notes`, `approval_status`, `submitted_at`, `approved_at`, `rejected_at`, `reviewed_by`, `rejection_reason`, `deleted_at`, `deleted_by`, `delete_reason`, `change_seq`, `version` | the five groups of checks below | the entry is where the record's rules meet, and none of them may depend on a route remembering |
 | `notifications` | `id`, `recipient_id`, `type`, `subject_id`, `subject_version`, `created_at`, `read_at` | `type` in D-068's eleven; unique `(recipient_id, type, subject_id, subject_version)`; `recipient_id` foreign key `RESTRICT` | exactly once per act (D-068 rule 5), and a mailbox that cannot outlive the person it was addressed to |
 | `audit_log` | `id`, `at`, `actor_id`, `entity_type`, `entity_id`, `action`, `request_id`, `reason`, `changes` | `entity_type` in D-067's seven; `action` in D-067's eleven plus `export`, `import`, `enrolment_issued`, `enrolled`, `join_ticket_opened`, `join_ticket_revoked` `self_registered`, `sign_in_requested` and `signed_in` — twenty in all (§16.34 rule 8); `actor_id` foreign key `RESTRICT`; **no** foreign key on `entity_id`; `UPDATE` and `DELETE` revoked from the application role | insert-only is a privilege, not a promise (D-067 rule 3); the entity id is polymorphic, so no key can hold it |
@@ -10733,6 +10742,181 @@ rule 10 with an eighth performance index and the inventory count that follows, a
 adds no route, error code, audit action, notification type or unauthenticated route —
 §16.23's nine and §16.36's eight stand — and it records itself in the §12 register.
 
+## 16.52 A request outlives an assignment, not a membership
+
+**Confirmed decision (D-085) — 29 November 2026.**
+
+Item 16 had one question left after D-065 settled the entry half: what a
+departure does to the volunteer's pending assignment requests. D-052 rule 1
+already claimed the answer for the hardest case — when a membership ends, the
+person's pending requests "cancel under the existing departure rules" — but
+those rules were written for archival (§16.9), and no rule said what a departure
+from a project does. Worse, §16.9 cancels requests "with outcome `cancelled:
+project archived`" while §16.37's status set is `pending`, `approved`, `rejected`
+and `withdrawn`: the table cannot store the outcome the record already promises.
+A system cancellation cannot borrow `withdrawn` either, because §4.5 makes
+withdrawal the volunteer's own act and D-070 requires `decided_by` with
+`decided_at` — borrowing it would attribute an administrator's act to the person
+whose membership it ended.
+
+**The decision in one line: a pending request outlives the assignment it was
+meant to feed, and ends with the membership — as `cancelled`, written by the
+act that ends the membership in that act's own transaction.**
+
+**Rules.**
+
+1. **A project departure cancels nothing.** An assignment ending (§5.4,
+   §16.51) ends an assignment; it does not withdraw a request. Requests to other
+   projects stand, and one on the same project stands too — that state is
+   reachable when a coordinator assigns someone directly while their request is
+   open (§3.3; §4.2's rule binds the submission, not this), and resolving it is
+   that coordinator's decision rather than a side effect of departure. The
+   volunteer may withdraw it at any time (§4.5).
+
+2. **A membership ending cancels every pending request the person holds.**
+   Removal (D-052 rule 1), erasure (§16.38, D-071) and any later ending this
+   record defines: every `pending` row for that volunteer becomes `cancelled` in
+   the same transaction as the act that ends the membership. This is what makes
+   D-052's sentence executable, and it means a coordinator's queue can never
+   hold a request from someone who cannot act on it.
+
+3. **`cancelled` is the fifth status.** `assignment_requests.status` becomes
+   `pending`, `approved`, `rejected`, `withdrawn`, `cancelled`. `decided_at` is
+   the instant of the ending act and `decided_by` the actor who performed it —
+   the archiving coordinator or administrator for §16.9, the administrator who
+   removed or erased the person for §16.38. D-070's paired-field rule, the
+   `(status = 'pending') = (decided_at IS NULL)` rule and the partial unique
+   index all hold unchanged; only the vocabulary grows.
+
+4. **`cancelled` is not `withdrawn`.** Withdrawal is the volunteer's own act and
+   names the volunteer (§4.5); cancellation is the response to another act and
+   names its actor. Merging them would put a sentence in the volunteer's history
+   they never wrote — that they gave up a request an administrator ended. §16.9's
+   "outcome `cancelled: project archived`" was an outcome label, not a status
+   value: the status is `cancelled`, and why it happened lives in the audit row
+   of the act that caused it. A request carries no reason column.
+
+5. **Archival notifies; a membership ending does not.** The archival
+   cancellation writes `ASSIGNMENT_REQUEST_CANCELLED` to the requester, which
+   D-042 already promises and D-068's vocabulary already names. A cancellation
+   caused by removal or erasure writes none: the recipient can no longer
+   authenticate, and on erasure the mailbox is emptied with the rest of the
+   personal data (D-068 rule 9). Neither act notifies a coordinator — archival's
+   confirmation names how many requests will be cancelled (§16.9), and a removal
+   is an administrator act whose effect is the queue itself.
+
+6. **One transaction, and only rows still `pending`.** The ending act updates
+   rows whose status is `pending` and nothing else, so a decision that commits
+   first is honoured and the ending still succeeds. Archival already is one
+   transaction (D-042); removal and erasure join it. A membership cannot be
+   removed with a live request left behind, and no badge can count one.
+
+7. **No route.** Nobody cancels a request directly. Withdrawal is the
+   volunteer's route; cancellation is a consequence of an act that ends
+   something else. No new error code, notification type or audit action: the act
+   writes its own row (D-067), and archival writes one row for the act rather
+   than one per request, as the import does for its rows (D-075). The cancelled
+   rows carry their attribution in `decided_by`.
+
+8. **The counts and the history follow.** `pendingAssignmentRequests` (D-076)
+   counts `status = 'pending'`, so a cancelled row leaves every badge and queue
+   without a second predicate. The volunteer's own history keeps the row,
+   showing `cancelled` with its date and actor, and the request list's status
+   filter accepts the fifth value. A rejoin writes a new membership (D-081) and
+   starts clean; a restored project does not revive its cancelled requests
+   (§16.10); the volunteer may submit a new request under §4.2.
+
+9. **This lands before the contract, so it is not a versioning event.**
+   `assignment_requests.status` is one of D-083 rule 2's closed enums, where a
+   new value is breaking and would need a new major path. No `/v1` contract has
+   been drafted yet, so the value is added now; after the first release it could
+   not be.
+
+**The shape.**
+
+```json
+{
+  "id": "9d41c2e0-…",
+  "volunteerId": "3f9c2b41-…",
+  "projectId": "b7d2…",
+  "status": "cancelled",
+  "requestedAt": "2026-11-02T09:14:00Z",
+  "decidedAt": "2026-11-29T11:02:00Z",
+  "decidedBy": "1a7e…"
+}
+```
+
+**Worked cases.**
+
+| Case | Result |
+|---|---|
+| Sal asks to join Pantry; a coordinator assigns them directly; that assignment ends | The request stays `pending`; the coordinator decides it, or Sal withdraws it |
+| Sal leaves Pantry while holding a pending request to the kitchen | Untouched — a project departure cancels nothing |
+| Nadia archives Pantry while three requests are pending | Three `cancelled` rows at the archival instant, `decidedBy` Nadia; each requester is notified |
+| An administrator removes Sal, who holds two pending requests | Both `cancelled` in the removal's transaction, `decidedBy` the administrator; no notification |
+| An administrator erases Sal, with the same two requests | The same, at the erasure's instant; the mailbox goes with the erasure |
+| A coordinator decides a request while the removal commits | One wins on `status = 'pending'`; the ending act leaves a decided row alone |
+| Pantry is restored after archival | The cancelled requests stay cancelled (§16.10) |
+
+**Considered and rejected:**
+
+- **Reusing `withdrawn` for system cancellations.** No schema change, and the
+  queue empties the same way. But the history then says the volunteer withdrew,
+  `decided_by` names the wrong actor, and the record contradicts the
+  `ASSIGNMENT_REQUEST_CANCELLED` type D-068 already fixed.
+- **Deleting the pending rows.** A clean queue with no fifth status. It destroys
+  the person's record of what they asked for, which D-011 and D-052 exist to
+  keep, and leaves a coordinator unable to tell a cancelled request from one
+  never made.
+- **Cancelling the volunteer's requests on a project departure too.** One rule
+  for every departure. It strips requests the volunteer never withdrew, on
+  projects they may still join, because they remain a member; the event does
+  not justify the act.
+- **Two cancellation statuses, `cancelled_archived` and `cancelled_removed`.**
+  The reason is in the enum, so a client need not look further. It grows a
+  closed enum by two, doubles every switch, and stores a fact the audit row
+  already holds.
+- **A `cancellation_reason` column.** The same information, beside the status.
+  It duplicates the act's audit row and can disagree with it, which is the
+  objection D-046 makes to a stored `backdated` flag.
+- **A direct cancel route.** An administrator could tidy a queue. It adds an
+  authority question the record has not answered, and a status change nobody
+  asked for; withdrawal and the two ending acts cover every case.
+- **Notifying a removed person.** One more row in the transaction. The
+  recipient cannot authenticate, and on erasure the row would be deleted in the
+  same act that wrote it.
+
+**Accepted consequences:**
+
+- The status set a client switches on grows to five, so every client decision
+  about a request gains a branch — added before the contract exists, as rule 9
+  says.
+- A redundant pending request can outlive a project departure, and a
+  coordinator's queue will show it until someone decides it.
+- `decided_by` on an archival cancellation names the archivist rather than
+  anyone who decided the request; the field means "who caused this to end",
+  which is the same meaning it has for a removal.
+- A removed volunteer is told nothing. The row is there if they return, and
+  until then it is unreadable to them by design.
+- The act writes one update per pending request the person holds — bounded by
+  one person's own requests, not by the organisation's.
+
+**Left open:** the removal act's route and authority (§15.12 item 18), which
+rule 2 assumes but does not decide. Whether a future `inactive` suspension
+cancels anything — I would say no, because a suspension is not a departure and
+the person remains a member. And whether a direct assignment should resolve a
+redundant pending request, which is additive and changes no shape here.
+
+**Resolves and amends.** It closes §15.12 item 16 in full and with it D-052
+rule 1's dangling reference, so the Contract gates fall from four to three. It
+amends §16.37's `assignment_requests` row with the fifth status and its
+attribution, records §4.1's three outcomes gaining the two ending events, and
+corrects §16.9's outcome label to the status the table can hold. It confirms
+D-068's `ASSIGNMENT_REQUEST_CANCELLED` type and D-076's count predicate rather
+than adding to either. It adds no route, error code, notification type, audit
+action, index or unauthenticated route — §16.23's nine and §16.36's eight stand
+— and it records itself in the §12 register.
+
 ------------------------------------------------------------------------
 # 17. Decision backlog: gaps not yet raised
 
@@ -10782,6 +10966,6 @@ rounding each have one set of hours to act on. The audit trail is settled too (�
 
 **What must land before contract drafting.** B1, B2 and B16 were unavoidable, and all three are settled (§16.13, §16.14, §16.24), so the contract was unblocked on 27 November 2026. B20 blocked it again for part of 28 November 2026, until D-075 (§16.42) decided the MVP's import — its route, payload, error codes and attribution rules. Every item in this table is now settled or deferred by scope. B3 was on that list and has left it with the server timer (D-048); it returns if that feature does. B14 has left it too (§16.23): the session model is the whole of what the authentication routes needed. B8 has left that list (§16.21), the other collection routes now having a shape to be drafted against, and B13 has left it too (§16.20); B12 has left it as well (§16.22), every mutation now having a shape. B10 has left that list too (§16.35), so the mailbox's routes, rows and two indexes were part of B15's work, and B11's trail joined it with §16.34. All of it is now decided (§16.36, D-069), which is why this list is closed. B7 has left that list (§16.19).
 
-**Amended 29 November 2026.** This table is no longer the whole of what stands between the record and a contract. It is closed, but §15.12 still carries four Contract-flagged items — 16, 18, 23 and 24 — and those, not anything here, are what must land before drafting. Items 31 and 17 have left that list (§16.50, D-083; §16.51, D-084), and B3 remains deferred by scope.
+**Amended 29 November 2026.** This table is no longer the whole of what stands between the record and a contract. It is closed, but §15.12 still carries three Contract-flagged items — 18, 23 and 24 — and those, not anything here, are what must land before drafting. Items 31, 17 and 16 have left that list (§16.50, D-083; §16.51, D-084; §16.52, D-085), and B3 remains deferred by scope.
 
-**Order proposed:** none — the backlog is closed again. It closed on 27 November 2026 (B15, §16.36, D-069), reopened for the one item the import's return to scope created, and closed on 28 November 2026 when D-075 answered it (§16.42); B3 stays deferred by scope (D-048) and B17–B19 remain features. What remains is §15.12's four Contract-flagged items and then item 29's drafting, the table-by-table constraints having landed in §16.37 (D-070).
+**Order proposed:** none — the backlog is closed again. It closed on 27 November 2026 (B15, §16.36, D-069), reopened for the one item the import's return to scope created, and closed on 28 November 2026 when D-075 answered it (§16.42); B3 stays deferred by scope (D-048) and B17–B19 remain features. What remains is §15.12's three Contract-flagged items and then item 29's drafting, the table-by-table constraints having landed in §16.37 (D-070).
