@@ -17,9 +17,9 @@ reviews them according to the organisation's policy.
 ## Status: design phase
 
 There is no application code yet — no `src/` directory, no routes, no database
-schema in the repo. `DESIGN_DOC.md` (≈8,900 lines) is the project's only source of
+schema in the repo. `DESIGN_DOC.md` (≈10,400 lines) is the project's only source of
 truth: a living decision record, not a finished API specification. It holds
-decisions D-001–D-076, the outstanding-decisions list maintained at the head of
+decisions D-001–D-082, the outstanding-decisions list maintained at the head of
 §16, and a backlog of gaps never yet raised as B1–B20 in §17.
 
 Read the design doc before writing any code. Most of what follows is a summary of
@@ -92,9 +92,12 @@ is authoritative.
   `200`, and deletion is the only `204`. No mutation returns counts (D-055).
 - **Concurrency**: optimistic on `version`; a stale write gets `409` with `current`
   and `changedFields` and is re-applied by hand (D-049, D-061).
-- **Auth**: 30-minute access token, single-use rotating refresh token with a 120-second
-  replay grace, 90-day idle / 180-day absolute limits, revocation effective on the next
-  request (D-056).
+- **Auth**: no password. An administrator issues a single-use enrolment grant — twelve
+  Crockford characters or a QR, 48 hours, five attempts — redeemed once per device at
+  `POST /v1/auth/enrol`; a join ticket at the room and an administrator-approved rejoin
+  are the other ways in (D-078–D-081). The session is a 30-minute access token over a
+  single-use rotating refresh token with a 120-second replay grace, 180-day idle /
+  400-day absolute limits, and revocation that lands on the next request (D-056, D-078).
 - **Load control**: 300 requests/min per user, 60/min per address, 1 MiB body cap,
   server-minted `X-Request-Id` on every response (D-053).
 - **Also specified**: an insert-only audit trail (`GET /v1/audit-log`, D-067), in-app
@@ -120,19 +123,16 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 ## Still open
 
-- **Contract drafting itself** — §17's backlog is closed again, so the remaining work
-  is §15.12 item 29: endpoint paths, HTTP methods, DTOs, validation rules and error
-  codes.
+- **Contract drafting itself** — §17's backlog is closed, so the drafting work is
+  §15.12 item 29: endpoint paths, HTTP methods, DTOs, validation rules and error codes.
+- **§15.12 items that gate the contract**: assignment-departure effects on in-flight
+  items (16), assignment-boundary timestamps (17), membership revocation (18; restoration
+  is settled — a rejoin writes a new membership, D-081), required profile fields and
+  email-change verification (23), policy changes on pending assignment requests (24), and
+  the `/v1` compatibility and deprecation policy (31).
 - **B3 — timer semantics**: deferred, not resolved; it returns only if a server timer
   is added back.
-- **§15.12 items still open**: assignment-departure effects on in-flight items (16),
-  assignment-boundary timestamps (17), membership revocation and restore (18),
-  required profile fields and email-change verification (23), policy changes on pending
-  assignment requests (24, partially), the sign-in credential itself (26, partially),
-  the first-administrator bootstrap (27), and the `/v1` compatibility and deprecation
-  policy (31, partially).
 
 ---
 
-Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at commit
-`3fcbfcb`. No code has been reviewed against this summary.
+Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-082. No code has been reviewed against this summary.
