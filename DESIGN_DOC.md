@@ -316,6 +316,11 @@ The database should store `firstName` and `lastName`; `displayName` is
 derived rather than maintained as an independent source of truth. An API
 may return the derived display name for convenience.
 
+**Superseded 29 November 2026 (§16.54, D-087):** there are no `first_name` or
+`last_name` columns. The table stores one `display_name`, which is what every
+route already reads and writes; a name derived from two parts would be a second
+source of truth for one label, and nothing in the record reads a part on its own.
+
 Names should not be validated under an unnecessarily restrictive naming
 convention.
 
@@ -325,14 +330,29 @@ as optional. The final required/optional field list has not been
 formally confirmed. Avoid collecting personal data without a product
 need.
 
+**Settled 29 November 2026 (§16.54, D-087):** two required fields — a display
+name and an address — and nothing else. The phone was not adopted, and no
+optional field ships in the MVP.
+
 ### 3.5 Profile and membership permissions
 
 **Accepted recommendation:** The default policy is that users may edit
 their own first and last names, but cannot change their own role or
 membership approval status.
 
+**Settled 29 November 2026 (§16.54, D-087):** a member edits their own display
+name and address at `PATCH /v1/me`, and nothing else about themselves; an
+administrator edits neither, and no role or status is reachable through a
+profile update.
+
 **Accepted recommendation:** Email-address changes should use a separate
 verification process.
+
+**Superseded 29 November 2026 (§16.54, D-087):** there is no verification
+process, and nothing to build one with — the instance has no outbound channel
+and never sends anything to an address (D-078 rule 11; D-079 rules 8 and 13).
+An address change is a claim like registration's, refused only when a live
+account already holds it.
 
 The project owner specified that the current profile policy should be
 the default, with settings administrators can adjust. The following
@@ -1300,7 +1320,7 @@ release that speaks the successor, announced in `Deprecation` and `Sunset` heade
 `Hourly-API-Version` on every response and before a credential is spent, and afterwards
 answering `410 API_VERSION_RETIRED` with the supported versions on every path before
 authentication; a client keeps its offline queue across the update, and one code keeps
-one meaning across versions (§16.50). **D-086** — the removal act: `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership rather than a `204` because the row survives, idempotent by outcome so a lost response is not retried for ever, `409 LAST_ADMINISTRATOR` when the act would leave no active administrator (the count rather than the actor, including one performed on oneself), and one transaction that ends the membership, every open coordinator grant, every active assignment with D-084's columns and every pending assignment request with D-085's `cancelled` — assignments being the record the earlier effects had left out, which would otherwise have kept a removed person's dates eligible and revived them on a rejoin; sessions stop through D-056's per-request check rather than a write, no notification is written because the recipient can no longer authenticate, and one `revoked` row against the user is the record (§16.53). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
+one meaning across versions (§16.50). **D-087** — the profile: two fields, `displayName` and `email`, and only two — §16.37's single `display_name` supersedes §3.4's first/last proposal, which no table ever carried — edited by their owner at `PATCH /v1/me`, because nothing verifies an address and an administrator able to rewrite one could move another person's sign-in door with no check on either side; an address change is a fresh claim refused as `409 EMAIL_IN_USE` when a live account holds it and released the moment it is replaced, with sessions surviving because a session names the user and never the address; a rename relabels reports because `memberName` is the current name rather than a copy; one `updated` audit row, no notification, no version and last write wins; and a coordinator-facing directory carries `id` and `displayName` without the address (§16.54). **D-086** — the removal act: `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership rather than a `204` because the row survives, idempotent by outcome so a lost response is not retried for ever, `409 LAST_ADMINISTRATOR` when the act would leave no active administrator (the count rather than the actor, including one performed on oneself), and one transaction that ends the membership, every open coordinator grant, every active assignment with D-084's columns and every pending assignment request with D-085's `cancelled` — assignments being the record the earlier effects had left out, which would otherwise have kept a removed person's dates eligible and revived them on a rejoin; sessions stop through D-056's per-request check rather than a write, no notification is written because the recipient can no longer authenticate, and one `revoked` row against the user is the record (§16.53). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
 section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until decided. The **D-032** row above is now answered: see D-041. This register should be reconciled with §§15–16 when the document is next consolidated. **Amended 28 November 2026 (D-078, §16.45):** D-004 is superseded — there is no self-registration — **and amended again 28 November 2026 (D-079, §16.46):** it exists in one shape, behind a join ticket, creating a pending membership and a session that reaches nothing — and D-005's credential is settled as an administrator-issued enrolment grant, so both rows read as history.
 
 ## 13. Outstanding decisions and recommended order
@@ -1354,8 +1374,10 @@ time rather than filled in by assumption.
 
 ### Priority 3 --- Resource and policy details
 
-10. Finalize profile required/optional fields and email-change
-    verification behaviour.
+10. ~~Finalize profile required/optional fields and email-change
+    verification behaviour.~~ **Resolved 29 November 2026 — two fields, the
+    display name and the address, edited by their owner at `PATCH /v1/me`;
+    there is no verification because there is no channel (§16.54, D-087).**
 11. ~~Decide whether project-less activity description is separate from
     optional notes.~~ **Resolved 27 November 2026 --- the entry's free-text
     field is `notes`, and a project-less entry carries a `description` in
@@ -2331,9 +2353,9 @@ The following items remain unresolved. They should be addressed before or during
 
 **Flags (28 November 2026):** every still-open item below now carries the flag §17 defines — *Contract*, *Feature*, *Launch* or *Implementation* — so this list states what blocks drafting rather than leaving it to be inferred from the prose. A numbered item with no flag is settled, and says by which decision.
 
-**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. They are items 23 and 24. Item 29 also carries the flag, but it is the drafting work itself rather than a gap in front of it.
+**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. Only item 24 remains. Item 29 also carries the flag, but it is the drafting work itself rather than a gap in front of it.
 
-**Re-checked against D-077–D-082 (29 November 2026).** That re-check removed no item: those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17 and 24 are untouched by D-077–D-082 and stand as written. **Since that re-check (29 November 2026):** four items have left the gate list — D-083 (§16.50) decides item 31's Contract half, so the gates fell to five; D-084 (§16.51) decides item 17, so they are four; D-085 (§16.52) decides item 16, so they are three; and D-086 (§16.53) decides item 18, so they are two. Item 31 stays open only for its `Launch` half, which does not gate drafting; items 16, 17 and 18 are settled whole.
+**Re-checked against D-077–D-082 (29 November 2026).** That re-check removed no item: those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17 and 24 are untouched by D-077–D-082 and stand as written. **Since that re-check (29 November 2026):** five items have left the gate list — D-083 (§16.50) decides item 31's Contract half, so the gates fell to five; D-084 (§16.51) decides item 17, so they are four; D-085 (§16.52) decides item 16, so they are three; D-086 (§16.53) decides item 18, so they are two; and D-087 (§16.54) decides item 23, so one remains. Item 31 stays open only for its `Launch` half, which does not gate drafting; items 16, 17, 18 and 23 are settled whole.
 
 ### Priority 1 — Time-entry lifecycle and approval
 
@@ -2403,7 +2425,7 @@ The following items remain unresolved. They should be addressed before or during
     notification is stored; the client surfaces it on the create, the
     replay and each bulk-sync result (§16.29, D-062).**
 22. ~~Decide whether project-less activity descriptions are stored separately from optional notes.~~ **Resolved 27 November 2026 — the entry's free-text field is `notes`, and a project-less entry's `description` stands in place of an activity (§16.37, D-070; §16.42 gives the import file the same shape).**
-23. **Contract** (for the profile fields and address changes; verification is settled). **Verification answered 28 November 2026 — there is none.** The instance has no outbound channel and nothing is ever sent to an address (§16.45 rule 11; §16.46 rules 8 and 13, D-078 and D-079), so an address is a unique claim and never a proof, at registration and at any later change alike. **Still open:** the required and optional profile fields — §16.37 fixes only `email`, `display_name` and `anonymised_at`, and D-077's left-open list still names the field set — and how an existing account's address or name is changed at all, which no decision gives a route, an authority or any step beyond the unique index's refusal.
+23. ~~**Contract** (for the profile fields and address changes; verification is settled).~~ **Verification answered 28 November 2026 — there is none.** The instance has no outbound channel and nothing is ever sent to an address (§16.45 rule 11; §16.46 rules 8 and 13, D-078 and D-079), so an address is a unique claim and never a proof, at registration and at any later change alike. **Resolved 29 November 2026 (§16.54, D-087):** two fields — a display name and an address — edited by their owner at `PATCH /v1/me`; an administrator cannot edit either; a collision is `409 EMAIL_IN_USE`; and a coordinator-facing directory carries no address.
 24. **Contract** (for the part still open). **Entry submissions settled:** an approval-policy change applies only to submissions received after its effective time (§16.12, D-045). Still open: the effects of policy changes on pending assignment requests and other pending operations.
 25. ~~Define notification retention and whether administrators can manage other users' notifications.~~ **Administrator access settled 26 November 2026 — they cannot: a mailbox is the caller's own and no route takes another person's id (§16.35, D-068). Retention settled 28 November 2026 (§16.39, D-072): a month after reading capped by the organisation's mailbox window, that window when unread, never beyond 24 months, enforced by the in-process sweep D-073 decides (§16.40).**
 
@@ -7567,7 +7589,7 @@ made by a migration, a console or a future route nobody has written yet.
 | Table | Columns fixed here | What the engine holds | Why |
 |---|---|---|---|
 | `organisation` | `only_row`, `name`, `timezone`, the settings of D-045 and §4.2, `coordinators_may_edit_or_delete_entries`, `project_creation_requires_approval` | single row (`only_row` primary key with `CHECK (only_row)`); both settings `NOT NULL DEFAULT false` | one instance is one organisation (D-050); a setting that is null has no meaning, and answer 6 fixes one of the two defaults. The row is written by the installation (§16.44, D-077) and never seeded by a migration, so `name` and `timezone` are the operator's answers rather than a guess |
-| `users` | `id`, `email`, `display_name`, `anonymised_at` | partial unique on `lower(email) WHERE anonymised_at IS NULL` | D-052's accepted cost, now enforced: an anonymised placeholder can never block a real address — it is the constant `erased@invalid` (§16.38, D-071) — and two live accounts cannot share one |
+| `users` | `id`, `email`, `display_name`, `anonymised_at` | partial unique on `lower(email) WHERE anonymised_at IS NULL`; `display_name` not empty and at most 100 characters; `email` at most 254 characters (§16.54, D-087) | D-052's accepted cost, now enforced: an anonymised placeholder can never block a real address — it is the constant `erased@invalid` (§16.38, D-071) — and two live accounts cannot share one |
 | `memberships` | `id`, `user_id`, `role`, `status`, `joined_at`, `removed_at` | `role IN ('volunteer','administrator')`; `status IN ('active','inactive','pending','removed')`; `removed_at` set exactly when `removed`; partial unique `(user_id) WHERE status <> 'removed'` | answer 1: one live membership per person, and a rejoin after removal; a `pending` row counts as live, so one person cannot hold two applications at once |
 | `projects` | `id`, `name`, `created_by`, `archived_at` | `name` non-empty; no uniqueness | answer 3 |
 | `activities` | `id`, `project_id`, `name`, `archived_at` | `project_id NOT NULL`; `name` non-empty | this `NOT NULL` is what lets `time_entries` drop `project_id` (answer 5) |
@@ -9301,8 +9323,9 @@ item 26), which is what makes a bootstrapped administrator able to sign in~~ —
 **resolved 28 November 2026 (D-078, §16.45):** it is an enrolment grant, and
 the first one comes from `hourly enrol grant`;
 the onboarding handshake and version negotiation (§16.17's own left-open
-list); email verification and the profile fields (item 23), for which no
-column exists to set; whether an operator may recover a locked-out instance
+list); ~~email verification and the profile fields (item 23), for which no
+column exists to set~~ — **settled 29 November 2026 (§16.54, D-087):** two fields,
+self-service, and no verification; whether an operator may recover a locked-out instance
 without a backup, which would be a decision of its own and is deliberately not
 smuggled in as a flag here; and adding further administrators, which is
 §16.18's promotion route and never this command.
@@ -11092,6 +11115,162 @@ status, and D-052 rule 1 with the assignment it had left out. It adds one
 route, one code, no notification type, no audit action and no index — §16.23's
 nine, §16.36's eight and §16.34's twenty stand.
 
+## 16.54 The profile: two fields, edited by their owner
+
+**Confirmed decision (D-087) — 29 November 2026.**
+
+Item 23 asked two things: which profile fields exist, and how an address or a
+name changes. §16.37 had already fixed `users` as `id`, `email`,
+`display_name`, `anonymised_at`, and the registration body carries exactly
+`displayName` and `email` (§16.46 rule 13). §3.4 still proposes storing
+`firstName` and `lastName` and deriving the display name — no table has them —
+and §3.5 says an address change "should use a separate verification process",
+a process that cannot exist here: the instance has no outbound channel and
+never sends anything to an address (D-078 rule 11; D-079 rules 8 and 13).
+Meanwhile nothing edits a user at all, so the unique index could refuse an
+address and no legitimate change could be made. The remaining question was not
+whether the address is verified — it is not — but who may write the profile,
+and what the write means.
+
+**The decision in one line: two fields, `displayName` and `email`; the person
+edits both at `PATCH /v1/me`; nobody else edits them; and an address is a claim,
+never a proof.**
+
+**Rules.**
+
+1. **Two fields, and only two.** `displayName` is required, trimmed, 1–100
+   characters, not unique, and not validated against a naming convention
+   (§3.4's own rule). `email` is required, case-folded, at most 254 characters,
+   and unique among live accounts. `anonymisedAt` is not a profile field.
+   There are no `first_name` or `last_name` columns: §16.37's single
+   `display_name` supersedes §3.4's storage proposal, which was never carried
+   into a table and which no route reads in parts.
+
+2. **`PATCH /v1/me` is the route**, authenticated, answering `200` with
+   `{ id, displayName, email, role, status, joinedAt }`. An unknown member in
+   the body is `400 VALIDATION_FAILED` carrying `UNKNOWN_FIELD` (D-083 rule 3),
+   so a misspelling is an error rather than a silent no-op.
+
+3. **Self-service only.** An administrator cannot rewrite another person's
+   name or address. Nothing verifies an address, so an administrator able to
+   change one could move another person's sign-in door with no check on either
+   side; the profile is the person's own data, which is D-052's split. Someone
+   who cannot sign in is recovered with an enrolment grant (D-078), which is
+   not bound to any address in the first place.
+
+4. **An address change is a new claim.** No verification (§15.12 item 23's
+   settled half), `409 EMAIL_IN_USE` when a live account holds the address —
+   the code registration already uses — and the old address is released the
+   moment it is replaced, free for someone else to claim, with nothing but the
+   record to tell them apart. Sessions survive, because a session names the
+   user and never the address.
+
+5. **A name change is visible wherever the display name is read, reports
+   included.** `memberName` is the current display name rather than a copy
+   stored on each entry (D-074), so a rename relabels history. One identity,
+   one label, and no second source that can disagree with it.
+
+6. **One audit row.** `updated`, `entityType: "user"`, the caller as actor,
+   `changes` with before and after. No notification — the actor is the person,
+   and D-068 never notifies the actor of their own act — and no change-feed
+   entry, because user rows are not in the feed (D-064).
+
+7. **No version, and last write wins.** `users` carries no `version`, so two
+   devices editing at once write two audit rows and the later value stands. A
+   profile change ends no session.
+
+8. **Read scope.** The caller's own profile carries `email`; an
+   administrator's roll carries it; a coordinator-facing directory carries
+   `id` and `displayName` only. An address has no coordination use and is
+   personal data with no product need in that view, which is §3.4's own
+   standard applied to a read.
+
+9. **Erasure is the only other writer.** It replaces both fields with the
+   constants D-071 fixes, and a removed person cannot sign in to change
+   anything; a rejoin (D-081) gives them a session, not a new profile.
+
+**The shapes.**
+
+```http
+PATCH /v1/me HTTP/1.1
+Authorization: Bearer eyJhbGciOi…
+Content-Type: application/json
+
+{ "displayName": "Dee Okafor", "email": "dee.okafor@example.org" }
+```
+
+```json
+{
+  "id": "9c21…",
+  "displayName": "Dee Okafor",
+  "email": "dee.okafor@example.org",
+  "role": "volunteer",
+  "status": "active",
+  "joinedAt": "2025-06-14T10:02:00Z"
+}
+```
+
+**Worked cases.**
+
+| Case | Result |
+|---|---|
+| Dee marries and changes her display name | `200`; every list, report and label shows the new name, and past report rows relabel |
+| Dee changes her address to one another live account holds | `409 EMAIL_IN_USE`; nothing changes |
+| Dee changes her address, and a stranger registers the old one | Allowed — the old address was released; two separate identities, told apart only by the record |
+| An administrator tries to change Dee's address | No route: the only profile writes are the caller's own and erasure |
+| An erased member's row | "Former member" and the sentinel address; no profile route reaches it |
+| A coordinator opens the member directory | `id` and `displayName`; no address |
+| Two devices edit the name at once | Both writes are audited, and the later value stands |
+
+**Considered and rejected:**
+
+- **Administrator edits.** The roll fixes a wrong name or address. It also lets
+  an administrator point someone else's sign-in address anywhere, with no
+  verification on either side to stop it.
+- **Both routes.** Anyone with authority can fix anything, and the takeover
+  surface of the first alternative comes with it, for no additional guarantee.
+- **Storing first and last names and deriving the display name.** §3.4's
+  original shape. It is a second source of truth for one label that every
+  route already reads as a single field, and nothing reads a part on its own.
+- **Phone, pronouns, photo and the other optional fields.** Each is personal
+  data with no product need in the MVP — §3.4's own standard — and the phone has
+  no use without an SMS channel the design does not have.
+- **No change routes at all.** The cheapest surface. It leaves a typo in an
+  address permanent and a name frozen for life, and the unique index would be
+  the only thing a changed address could ever meet.
+- **Re-authentication before a profile change.** A security habit from
+  password systems. There is no password to enter (D-078), and the caller
+  already holds a session; it would be a second credential check with nothing
+  to check.
+
+**Accepted consequences:**
+
+- An address is never proof, so a typo can lose the sign-in door and hand the
+  old address to someone else. An existing session or an enrolment grant opens
+  it again.
+- An administrator cannot correct a member's name or address; they must ask the
+  person, or issue a grant if the person cannot get in.
+- A rename relabels past reports, because the name is joined rather than
+  copied.
+- Two devices editing at once resolve silently to the later value, with both
+  writes in the trail.
+- The coordinator-facing directory never shows an address, so a coordinator who
+  needs one asks an administrator.
+
+**Left open:** optional fields — phone, pronouns, photo, a first/last split —
+which are Features with no consumer yet; a future verification channel, which
+would need an outbound channel the design has deliberately ruled out; and
+whether any coordinator-facing screen ever needs an address, which rule 8
+answers for the directory only.
+
+**Resolves and amends.** It closes §15.12 item 23 and §13 item 10, which asks
+the same question in the older list, so the Contract gates fall from two to one.
+It retires §3.4's storage proposal and §3.5's verification sentence, adds the
+length checks to §16.37's `users` row, and clears the field-set note from
+§16.44's left-open list. It adds one route and no error code — `EMAIL_IN_USE`
+already exists — no notification type, no audit action, no index and no
+unauthenticated route: §16.34's twenty, §16.36's eight and §16.23's nine stand.
+
 ------------------------------------------------------------------------
 # 17. Decision backlog: gaps not yet raised
 
@@ -11141,6 +11320,6 @@ rounding each have one set of hours to act on. The audit trail is settled too (�
 
 **What must land before contract drafting.** B1, B2 and B16 were unavoidable, and all three are settled (§16.13, §16.14, §16.24), so the contract was unblocked on 27 November 2026. B20 blocked it again for part of 28 November 2026, until D-075 (§16.42) decided the MVP's import — its route, payload, error codes and attribution rules. Every item in this table is now settled or deferred by scope. B3 was on that list and has left it with the server timer (D-048); it returns if that feature does. B14 has left it too (§16.23): the session model is the whole of what the authentication routes needed. B8 has left that list (§16.21), the other collection routes now having a shape to be drafted against, and B13 has left it too (§16.20); B12 has left it as well (§16.22), every mutation now having a shape. B10 has left that list too (§16.35), so the mailbox's routes, rows and two indexes were part of B15's work, and B11's trail joined it with §16.34. All of it is now decided (§16.36, D-069), which is why this list is closed. B7 has left that list (§16.19).
 
-**Amended 29 November 2026.** This table is no longer the whole of what stands between the record and a contract. It is closed, but §15.12 still carries two Contract-flagged items — 23 and 24 — and those, not anything here, are what must land before drafting. Items 31, 17, 16 and 18 have left that list (§16.50, D-083; §16.51, D-084; §16.52, D-085; §16.53, D-086), and B3 remains deferred by scope.
+**Amended 29 November 2026.** This table is no longer the whole of what stands between the record and a contract. It is closed, but §15.12 still carries one Contract-flagged item — 24 — and that, not anything here, is what must land before drafting. Items 31, 17, 16, 18 and 23 have left that list (§16.50, D-083; §16.51, D-084; §16.52, D-085; §16.53, D-086; §16.54, D-087), and B3 remains deferred by scope.
 
-**Order proposed:** none — the backlog is closed again. It closed on 27 November 2026 (B15, §16.36, D-069), reopened for the one item the import's return to scope created, and closed on 28 November 2026 when D-075 answered it (§16.42); B3 stays deferred by scope (D-048) and B17–B19 remain features. What remains is §15.12's two Contract-flagged items and then item 29's drafting, the table-by-table constraints having landed in §16.37 (D-070).
+**Order proposed:** none — the backlog is closed again. It closed on 27 November 2026 (B15, §16.36, D-069), reopened for the one item the import's return to scope created, and closed on 28 November 2026 when D-075 answered it (§16.42); B3 stays deferred by scope (D-048) and B17–B19 remain features. What remains is §15.12's one Contract-flagged item and then item 29's drafting, the table-by-table constraints having landed in §16.37 (D-070).
