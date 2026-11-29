@@ -1320,7 +1320,7 @@ release that speaks the successor, announced in `Deprecation` and `Sunset` heade
 `Hourly-API-Version` on every response and before a credential is spent, and afterwards
 answering `410 API_VERSION_RETIRED` with the supported versions on every path before
 authentication; a client keeps its offline queue across the update, and one code keeps
-one meaning across versions (§16.50). **D-087** — the profile: two fields, `displayName` and `email`, and only two — §16.37's single `display_name` supersedes §3.4's first/last proposal, which no table ever carried — edited by their owner at `PATCH /v1/me`, because nothing verifies an address and an administrator able to rewrite one could move another person's sign-in door with no check on either side; an address change is a fresh claim refused as `409 EMAIL_IN_USE` when a live account holds it and released the moment it is replaced, with sessions surviving because a session names the user and never the address; a rename relabels reports because `memberName` is the current name rather than a copy; one `updated` audit row, no notification, no version and last write wins; and a coordinator-facing directory carries `id` and `displayName` without the address (§16.54). **D-086** — the removal act: `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership rather than a `204` because the row survives, idempotent by outcome so a lost response is not retried for ever, `409 LAST_ADMINISTRATOR` when the act would leave no active administrator (the count rather than the actor, including one performed on oneself), and one transaction that ends the membership, every open coordinator grant, every active assignment with D-084's columns and every pending assignment request with D-085's `cancelled` — assignments being the record the earlier effects had left out, which would otherwise have kept a removed person's dates eligible and revived them on a rejoin; sessions stop through D-056's per-request check rather than a write, no notification is written because the recipient can no longer authenticate, and one `revoked` row against the user is the record (§16.53). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
+one meaning across versions (§16.50). **D-088** — a policy change and the work in flight: a setting is either a submission policy, which governs work by the instant the server accepts it, or an act-time permission, read when someone acts — and a change never converts what is already pending: turning assignment approval off does not auto-approve requests, turning it on neither cancels them nor back-fills requests for existing assignments, a pending entry keeps its handling, and a pending membership or access request stays an administrator's decision; the volunteer's escape from a queue nobody needs is to withdraw and join directly, and act-time switches like the coordinator edit switch apply to the next act only; a settings change is one administrator's audited act, effective on acceptance, with `organisation` joining D-067's entity types as the eighth so the row has an entity to name; no policy is copied onto rows, because `approvalStatus`, a request's existence and a membership's `pending` status already record how each entered (§16.55). **D-087** — the profile: two fields, `displayName` and `email`, and only two — §16.37's single `display_name` supersedes §3.4's first/last proposal, which no table ever carried — edited by their owner at `PATCH /v1/me`, because nothing verifies an address and an administrator able to rewrite one could move another person's sign-in door with no check on either side; an address change is a fresh claim refused as `409 EMAIL_IN_USE` when a live account holds it and released the moment it is replaced, with sessions surviving because a session names the user and never the address; a rename relabels reports because `memberName` is the current name rather than a copy; one `updated` audit row, no notification, no version and last write wins; and a coordinator-facing directory carries `id` and `displayName` without the address (§16.54). **D-086** — the removal act: `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership rather than a `204` because the row survives, idempotent by outcome so a lost response is not retried for ever, `409 LAST_ADMINISTRATOR` when the act would leave no active administrator (the count rather than the actor, including one performed on oneself), and one transaction that ends the membership, every open coordinator grant, every active assignment with D-084's columns and every pending assignment request with D-085's `cancelled` — assignments being the record the earlier effects had left out, which would otherwise have kept a removed person's dates eligible and revived them on a rejoin; sessions stop through D-056's per-request check rather than a write, no notification is written because the recipient can no longer authenticate, and one `revoked` row against the user is the record (§16.53). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
 section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until decided. The **D-032** row above is now answered: see D-041. This register should be reconciled with §§15–16 when the document is next consolidated. **Amended 28 November 2026 (D-078, §16.45):** D-004 is superseded — there is no self-registration — **and amended again 28 November 2026 (D-079, §16.46):** it exists in one shape, behind a join ticket, creating a pending membership and a session that reaches nothing — and D-005's credential is settled as an administrator-issued enrolment grant, so both rows read as history.
 
 ## 13. Outstanding decisions and recommended order
@@ -2353,9 +2353,9 @@ The following items remain unresolved. They should be addressed before or during
 
 **Flags (28 November 2026):** every still-open item below now carries the flag §17 defines — *Contract*, *Feature*, *Launch* or *Implementation* — so this list states what blocks drafting rather than leaving it to be inferred from the prose. A numbered item with no flag is settled, and says by which decision.
 
-**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. Only item 24 remains. Item 29 also carries the flag, but it is the drafting work itself rather than a gap in front of it.
+**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. ~~Only item 24 remained~~ — **resolved 29 November 2026 (§16.55, D-088)**, so no Contract gap now stands in front of drafting. Item 29 also carries the flag, and it is the drafting work itself rather than a gap.
 
-**Re-checked against D-077–D-082 (29 November 2026).** That re-check removed no item: those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17 and 24 are untouched by D-077–D-082 and stand as written. **Since that re-check (29 November 2026):** five items have left the gate list — D-083 (§16.50) decides item 31's Contract half, so the gates fell to five; D-084 (§16.51) decides item 17, so they are four; D-085 (§16.52) decides item 16, so they are three; D-086 (§16.53) decides item 18, so they are two; and D-087 (§16.54) decides item 23, so one remains. Item 31 stays open only for its `Launch` half, which does not gate drafting; items 16, 17, 18 and 23 are settled whole.
+**Re-checked against D-077–D-082 (29 November 2026).** That re-check removed no item: those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17 and 24 are untouched by D-077–D-082 and stand as written. **Since that re-check (29 November 2026):** six items have left the gate list — D-083 (§16.50) decides item 31's Contract half, so the gates fell to five; D-084 (§16.51) decides item 17, so they are four; D-085 (§16.52) decides item 16, so they are three; D-086 (§16.53) decides item 18, so they are two; D-087 (§16.54) decides item 23, so one remained; and D-088 (§16.55) decides item 24, so none does. Item 31 stays open only for its `Launch` half, which does not gate drafting; items 16, 17, 18, 23 and 24 are settled whole.
 
 ### Priority 1 — Time-entry lifecycle and approval
 
@@ -2426,7 +2426,7 @@ The following items remain unresolved. They should be addressed before or during
     replay and each bulk-sync result (§16.29, D-062).**
 22. ~~Decide whether project-less activity descriptions are stored separately from optional notes.~~ **Resolved 27 November 2026 — the entry's free-text field is `notes`, and a project-less entry's `description` stands in place of an activity (§16.37, D-070; §16.42 gives the import file the same shape).**
 23. ~~**Contract** (for the profile fields and address changes; verification is settled).~~ **Verification answered 28 November 2026 — there is none.** The instance has no outbound channel and nothing is ever sent to an address (§16.45 rule 11; §16.46 rules 8 and 13, D-078 and D-079), so an address is a unique claim and never a proof, at registration and at any later change alike. **Resolved 29 November 2026 (§16.54, D-087):** two fields — a display name and an address — edited by their owner at `PATCH /v1/me`; an administrator cannot edit either; a collision is `409 EMAIL_IN_USE`; and a coordinator-facing directory carries no address.
-24. **Contract** (for the part still open). **Entry submissions settled:** an approval-policy change applies only to submissions received after its effective time (§16.12, D-045). Still open: the effects of policy changes on pending assignment requests and other pending operations.
+24. ~~**Contract** (for the part still open).**~~ **Entry submissions settled:** an approval-policy change applies only to submissions received after its effective time (§16.12, D-045). **Resolved 29 November 2026 (§16.55, D-088):** the rule is general — the policy at submission governs, a change splits the queue by the submission instant, nothing pending is auto-approved, rejected or cancelled, and a setting that gates an act rather than a submission is read when the act is attempted.
 25. ~~Define notification retention and whether administrators can manage other users' notifications.~~ **Administrator access settled 26 November 2026 — they cannot: a mailbox is the caller's own and no route takes another person's id (§16.35, D-068). Retention settled 28 November 2026 (§16.39, D-072): a month after reading capped by the organisation's mailbox window, that window when unread, never beyond 24 months, enforced by the in-process sweep D-073 decides (§16.40).**
 
 ### Priority 5 — API contract and implementation
@@ -2888,7 +2888,7 @@ off (§16.25, D-058).
 - An approved entry is not un-approved by a later change.
 - A change effective at time T splits the queue by submission instant — not by work date, not by when the volunteer opened the app.
 - The instant is when the server accepts the submission. A client that submitted while offline before the change but syncs afterwards is judged by the policy at sync — the server checks current policy on receipt (§8.2).
-- This rule covers time entries only. Pending assignment requests and other pending operations still need their own per-policy answer (§15.12 item 24).
+- This rule covers time entries only. Pending assignment requests and other pending operations still need their own per-policy answer (§15.12 item 24). **Amended 29 November 2026 (§16.55, D-088):** the rule is the general one for every submission policy, not only for entries; the two kinds of setting and what a change does to work already in flight are §16.55's.
 
 **Worked example:** approval is switched off on 1 March. An entry submitted 28 February stays in the approval queue and is decided by a coordinator; entries submitted 2 March are accepted directly. A volunteer who wrote their entry on 27 February but synced on 3 March is judged by the March policy, because that is when the submission arrived.
 
@@ -2904,7 +2904,7 @@ off (§16.25, D-058).
 - Two entries with identical work dates can be handled differently; the submission instant, not the work date, is the explanation, and the API should expose it.
 - Retiring an approval policy never strands existing items, because their handling is already fixed.
 
-**Deferred:** what happens to a pending entry when the last available approver loses their role, and the per-policy answer for assignment requests and other pending operations (§15.12 item 24).
+**Deferred:** what happens to a pending entry when the last available approver loses their role. ~~The per-policy answer for assignment requests and other pending operations (§15.12 item 24)~~ — **settled 29 November 2026 (§16.55, D-088).**
 
 ## 16.13 Time and duration model
 
@@ -6640,7 +6640,9 @@ collection shows a caller the rows their own read scope already allows.**
    ids), `at`, `actorId`, `entityType`, `entityId`, `action`, `requestId`, an
    optional `reason`, and `changes`. `entityType` is one of `time_entry`,
    `project`, `activity`, `assignment`, `assignment_request`,
-   `project_coordinator` or `user`. `requestId` is the same id the caller got
+   `project_coordinator`, `organisation` or `user`. **Amended 29 November
+   2026 (§16.55, D-088):** `organisation` joins them as the eighth, so a
+   settings change has an entity to be filed against. `requestId` is the same id the caller got
    in `X-Request-Id` (D-053), which is what joins a row to a log line and a
    support report. `changes` holds only the fields the write moved, each as
    `{ "before": …, "after": … }`, with `before: null` on a create and
@@ -7598,7 +7600,7 @@ made by a migration, a console or a future route nobody has written yet.
 | `assignment_requests` | `id`, `volunteer_id`, `project_id`, `status`, `requested_at`, `decided_at`, `decided_by` | `status IN ('pending','approved','rejected','withdrawn','cancelled')`; `(status = 'pending') = (decided_at IS NULL)`; `decided_at` and `decided_by` set together; partial unique `(volunteer_id, project_id) WHERE status = 'pending'` | answer 7, plus a decision that cannot be undated. A withdrawal stamps both fields with the volunteer, because a null there would read as "never decided"; a cancellation stamps them with the act that archived the project or ended the membership (§16.52, D-085), so the fifth status cannot be mistaken for the volunteer's own withdrawal |
 | `time_entries` | `id`, `volunteer_id`, `activity_id`, `activity_description`, `started_at`, `ended_at`, `duration_seconds`, `local_anchor`, `notes`, `approval_status`, `submitted_at`, `approved_at`, `rejected_at`, `reviewed_by`, `rejection_reason`, `deleted_at`, `deleted_by`, `delete_reason`, `change_seq`, `version` | the five groups of checks below | the entry is where the record's rules meet, and none of them may depend on a route remembering |
 | `notifications` | `id`, `recipient_id`, `type`, `subject_id`, `subject_version`, `created_at`, `read_at` | `type` in D-068's eleven; unique `(recipient_id, type, subject_id, subject_version)`; `recipient_id` foreign key `RESTRICT` | exactly once per act (D-068 rule 5), and a mailbox that cannot outlive the person it was addressed to |
-| `audit_log` | `id`, `at`, `actor_id`, `entity_type`, `entity_id`, `action`, `request_id`, `reason`, `changes` | `entity_type` in D-067's seven; `action` in D-067's eleven plus `export`, `import`, `enrolment_issued`, `enrolled`, `join_ticket_opened`, `join_ticket_revoked` `self_registered`, `sign_in_requested` and `signed_in` — twenty in all (§16.34 rule 8); `actor_id` foreign key `RESTRICT`; **no** foreign key on `entity_id`; `UPDATE` and `DELETE` revoked from the application role | insert-only is a privilege, not a promise (D-067 rule 3); the entity id is polymorphic, so no key can hold it |
+| `audit_log` | `id`, `at`, `actor_id`, `entity_type`, `entity_id`, `action`, `request_id`, `reason`, `changes` | `entity_type` in D-067's eight; `action` in D-067's eleven plus `export`, `import`, `enrolment_issued`, `enrolled`, `join_ticket_opened`, `join_ticket_revoked` `self_registered`, `sign_in_requested` and `signed_in` — twenty in all (§16.34 rule 8); `actor_id` foreign key `RESTRICT`; **no** foreign key on `entity_id`; `UPDATE` and `DELETE` revoked from the application role | insert-only is a privilege, not a promise (D-067 rule 3); the entity id is polymorphic, so no key can hold it |
 | `sessions` | as §16.23 sketched them | `user_id` foreign key `RESTRICT`; `revoked_at` as a tombstone; no membership check | a session outlives nothing and ends its own way; whether the membership is still active is a per-request check, not a column |
 | `enrolment_grants` | `id`, `user_id`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `consumed_at`, `attempt_count` | unique `code_hash`; both user columns foreign key `RESTRICT`; `expires_at > created_at`; `attempt_count` between 0 and 5 | the row is a credential in transit (§16.45, D-078), so the engine holds its shape: a hash cannot repeat, the window must run forwards, and a grant cannot claim more attempts than the five that void it. What it cannot hold — that redemption consumes the row exactly once, and that an expired grant is refused — belongs to the redeeming statement, which does both in one transaction |
 | `join_tickets` | `id`, `purpose`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `max_uses`, `used_count`, `revoked_at` | `purpose IN ('join','sign_in')`; unique `code_hash`; `issued_by_user_id` foreign key `RESTRICT`; `expires_at > created_at`; `max_uses` between 1 and 100; `used_count` between 0 and `max_uses`; `revoked_at` only ever set forwards | the row is a door, not a credential (§16.46, D-079): a hash cannot repeat, the window must run forwards, and the counter cannot claim more admissions than the headcount. What it cannot hold — that a use is counted in the statement that mints the person — belongs to the claim transaction |
@@ -8192,7 +8194,10 @@ everything else is fixed by the software.
    withdrawn — from 6 months after `decided_at` to never, default never. Both
    are organisation settings alongside the ones §7 already lists, changed by
    an administrator only, each range enforced by validation, each change
-   written to the audit trail like any other setting. The field names and the
+   written to the audit trail like any other setting. **Amended 29 November
+   2026 (§16.55, D-088):** this is one instance of the general rule — a
+   settings change is one administrator's audited act, and it governs
+   behaviour only from the instant it is accepted. The field names and the
    settings route stay with §15.12 item 29; this decision fixes the ranges,
    not the spelling.
 
@@ -11271,6 +11276,131 @@ length checks to §16.37's `users` row, and clears the field-set note from
 already exists — no notification type, no audit action, no index and no
 unauthenticated route: §16.34's twenty, §16.36's eight and §16.23's nine stand.
 
+## 16.55 A policy change splits the queue; it never empties it
+
+**Confirmed decision (D-088) — 29 November 2026.**
+
+Item 24 was the last Contract gate, and it existed because D-045 said so about
+itself: that decision settled how an approval-policy change treats a time entry
+and then wrote "this rule covers time entries only", leaving "pending assignment
+requests and other pending operations" to a decision of their own. §16.39 rule 6
+had meanwhile made the retention windows administrator-only, audited settings.
+What was missing was the general rule, and a way to tell a setting that decides
+how a submission is handled from one that decides whether an act may happen
+now — the two were being reasoned about as if they were the same thing.
+
+**The decision in one line: the policy in force when the server accepts a
+submission governs it, a change splits the queue by that instant, and no pending
+row is auto-approved, auto-rejected or cancelled by a settings change.**
+
+**Rules.**
+
+1. **Two kinds of setting.** A **submission policy** decides how work is handled
+   when it arrives — entry approval (D-045), whether joining needs approval
+   (§5.3). An **act-time permission** decides whether an act may be performed —
+   the coordinator edit switch (D-065), a role, a grant. The first is fixed at
+   submission; the second is read at the act. Every future setting is one or the
+   other, and the decision that introduces it says which.
+
+2. **The submission instant is the split.** The policy in force when the server
+   accepts the submission governs it: not the work date, not when the volunteer
+   opened the app, not when a queued submission was written. An offline
+   submission is judged when it arrives (D-045, §8.2).
+
+3. **Nothing pending is converted.** Turning assignment approval off does not
+   auto-approve pending requests; turning it on neither cancels them nor
+   requires requests for assignments that already exist. A pending entry keeps
+   the handling it entered. A pending membership and an access request remain an
+   administrator's decision. No settings change approves, rejects, cancels or
+   reopens anything.
+
+4. **A change is available, not applied.** With approval off, a volunteer
+   holding a pending request may withdraw it and join directly at once (§4.2,
+   §16.52); with approval on, a member may request. The choice stays with the
+   person whose request it is, and a queue drains by decisions or withdrawals
+   rather than by a switch.
+
+5. **Act-time permissions are read when the act is attempted.** Turning the
+   coordinator edit switch off stops the next edit and revisits no completed
+   one; a coordinator mid-flow gets `403 FORBIDDEN`. No pending row depends on
+   an act-time setting, so there is nothing to convert.
+
+6. **Project creation is act-time today.** No pending creation object exists,
+   so a change governs only later creations; if a pending creation request is
+   ever introduced, it is a submission and rules 2–4 apply to it.
+
+7. **A settings change is one administrator's audited act.** Administrator-only,
+   effective at the instant it is accepted, and written as one `updated` audit
+   row with `entityType: "organisation"` and the settings that moved in
+   `changes`. `organisation` joins D-067's entity types, the eighth, because
+   §16.39 rule 6 already required settings changes to be audited and there was
+   no type to file them under. The route and the field names stay with item 29.
+
+8. **No policy copy on any row.** An entry's `approvalStatus` already records
+   how it entered — `not_required` versus `pending` — a request's existence
+   records that approval was required, and a membership's `pending` status
+   records that it waits on a decision. A stored policy would be a second copy
+   that can disagree with the state it explains.
+
+**Worked cases.**
+
+| Case | Result |
+|---|---|
+| Nadia switches assignment approval off with three requests pending | The three stay pending; she may approve them or the volunteers may withdraw and join directly; the next join creates an assignment with no request |
+| She switches it back on a month later | Assignments made in between stay; a new join needs approval; no request is back-filled |
+| She switches entry approval off with twelve entries pending | The twelve stay pending; entries submitted after the change are `not_required` (D-045) |
+| She turns the coordinator edit switch off while Priya has an edit form open | Priya's next save is `403 FORBIDDEN`; her earlier edits stand |
+| A request was written offline before the switch and syncs after | Judged at sync, so the new policy governs (rule 2) |
+| She shortens the mailbox window | Rows inside the new window go at the next sweep (D-072, D-073); a row already swept is not restored |
+
+**Considered and rejected:**
+
+- **Applying a change immediately to everything pending.** Consistent with
+  "the current policy" read literally, and it empties or floods a queue without
+  anyone acting. D-045 already rejected it for entries.
+- **Cancelling the work a policy used to gate.** Turning assignment approval
+  off cancels pending requests. It destroys an intent the person expressed
+  under the old rule — the thing §16.52 rule 1 exists to protect — for a
+  change they did not make.
+- **Storing the policy on every row.** A column per policy, so a row can say
+  which rule judged it. Nothing needs to read it: the row's state already says
+  how it entered, and a copy can drift from the state it explains.
+- **Treating the coordinator edit switch as a submission policy.** One rule for
+  every setting. The switch gates an act and gates nothing that is pending, so
+  there is no queue for it to split.
+- **Freezing settings once data exists.** No surprises after the first entry.
+  It makes an organisation's own policy unchangeable by the people who run it,
+  and every setting in the record is written as adjustable.
+
+**Accepted consequences:**
+
+- An organisation that turns approval off still has a queue to drain; its
+  volunteers can drain it themselves, one withdrawal at a time.
+- An organisation that turns approval on keeps every existing direct assignment
+  and gains no back-filled requests.
+- A coordinator can meet a `403` between opening a screen and pressing the
+  button.
+- Every future setting needs one sentence saying which kind it is.
+- `organisation` becomes an eighth audit entity type, so a client's switch on
+  `entityType` grows once — before the contract exists, not after.
+- Two administrators changing the same setting at once resolve last-write-wins;
+  the organisation row carries no `version`, and both writes are in the trail.
+
+**Left open:** what `projectCreationRequiresApproval` approves, since no
+pending project object exists; the settings route's path and field names, which
+item 29 will settle; whether any setting ever becomes immutable after data
+exists; and whether a settings change notifies anyone, which today it does not —
+no type covers it, and the actor is the only person it is guaranteed to concern.
+
+**Resolves and amends.** It closes §15.12 item 24 — the last Contract gate — so
+no gap now stands between the record and a draft, and item 29 is the drafting
+work itself. It amends §16.12's "covers time entries only" rule and its deferred
+line, makes §16.39 rule 6's settings rule the general one, adds `organisation` as
+D-067's eighth entity type and amends §16.34 rule 2 and §16.37's audit row with
+it, and records itself in the §12 register. It adds no route, error code,
+notification type or index — §16.23's nine, §16.36's eight, §16.34's twenty
+actions and D-068's eleven types stand.
+
 ------------------------------------------------------------------------
 # 17. Decision backlog: gaps not yet raised
 
@@ -11320,6 +11450,6 @@ rounding each have one set of hours to act on. The audit trail is settled too (�
 
 **What must land before contract drafting.** B1, B2 and B16 were unavoidable, and all three are settled (§16.13, §16.14, §16.24), so the contract was unblocked on 27 November 2026. B20 blocked it again for part of 28 November 2026, until D-075 (§16.42) decided the MVP's import — its route, payload, error codes and attribution rules. Every item in this table is now settled or deferred by scope. B3 was on that list and has left it with the server timer (D-048); it returns if that feature does. B14 has left it too (§16.23): the session model is the whole of what the authentication routes needed. B8 has left that list (§16.21), the other collection routes now having a shape to be drafted against, and B13 has left it too (§16.20); B12 has left it as well (§16.22), every mutation now having a shape. B10 has left that list too (§16.35), so the mailbox's routes, rows and two indexes were part of B15's work, and B11's trail joined it with §16.34. All of it is now decided (§16.36, D-069), which is why this list is closed. B7 has left that list (§16.19).
 
-**Amended 29 November 2026.** This table is no longer the whole of what stands between the record and a contract. It is closed, but §15.12 still carries one Contract-flagged item — 24 — and that, not anything here, is what must land before drafting. Items 31, 17, 16, 18 and 23 have left that list (§16.50, D-083; §16.51, D-084; §16.52, D-085; §16.53, D-086; §16.54, D-087), and B3 remains deferred by scope.
+**Amended 29 November 2026.** This table is no longer the whole of what stands between the record and a contract. It is closed, and no Contract-flagged gap remains: item 24 was the last, and it has left the list (§16.55, D-088). Items 31, 17, 16, 18 and 23 left earlier (§16.50, D-083; §16.51, D-084; §16.52, D-085; §16.53, D-086; §16.54, D-087), and B3 remains deferred by scope.
 
-**Order proposed:** none — the backlog is closed again. It closed on 27 November 2026 (B15, §16.36, D-069), reopened for the one item the import's return to scope created, and closed on 28 November 2026 when D-075 answered it (§16.42); B3 stays deferred by scope (D-048) and B17–B19 remain features. What remains is §15.12's one Contract-flagged item and then item 29's drafting, the table-by-table constraints having landed in §16.37 (D-070).
+**Order proposed:** none — the backlog is closed again. It closed on 27 November 2026 (B15, §16.36, D-069), reopened for the one item the import's return to scope created, and closed on 28 November 2026 when D-075 answered it (§16.42); B3 stays deferred by scope (D-048) and B17–B19 remain features. What remains is item 29's drafting, and nothing else, the table-by-table constraints having landed in §16.37 (D-070).

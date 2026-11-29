@@ -19,7 +19,7 @@ reviews them according to the organisation's policy.
 There is no application code yet — no `src/` directory, no routes, no database
 schema in the repo. `DESIGN_DOC.md` (≈10,500 lines) is the project's only source of
 truth: a living decision record, not a finished API specification. It holds
-decisions D-001–D-087, the outstanding-decisions list maintained at the head of
+decisions D-001–D-088, the outstanding-decisions list maintained at the head of
 §16, and a backlog of gaps never yet raised as B1–B20 in §17.
 
 Read the design doc before writing any code. Most of what follows is a summary of
@@ -133,12 +133,11 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 - **Contract drafting itself** — §17's backlog is closed, so the drafting work is
   §15.12 item 29: endpoint paths, HTTP methods, DTOs, validation rules and error codes.
-- **§15.12 items that gate the contract** (one): policy changes on pending assignment
-  requests and other pending operations (24). Assignment-boundary timestamps and the
-  interval's types are settled by D-084; departure's effect on pending assignment
-  requests by D-085, which adds `cancelled` as a fifth request status; the removal act
-  by D-086; and the profile — two fields, edited by their owner at `PATCH /v1/me` — by
-  D-087.
+- **No Contract gate remains.** The last, policy changes on pending work (24), is settled
+  by D-088: the policy at submission governs, a change splits the queue by that instant,
+  and nothing pending is auto-approved, rejected or cancelled. Assignment boundaries are
+  D-084, departure's effect on pending requests D-085, the removal act D-086, and the
+  profile — two fields, edited by their owner at `PATCH /v1/me` — D-087.
 - **Item 31's other half**: the `/v1` compatibility and deprecation policy is decided
   (D-083), but security controls, deployment, backups and monitoring are still open — they
   are flagged `Launch`, so they gate real data rather than the contract.
@@ -147,4 +146,4 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 ---
 
-Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-087. No code has been reviewed against this summary.
+Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-088. No code has been reviewed against this summary.
