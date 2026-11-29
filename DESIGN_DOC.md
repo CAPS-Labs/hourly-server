@@ -1368,8 +1368,7 @@ time rather than filled in by assumption.
 18. Define endpoint names, HTTP methods, request/response DTOs,
     validation rules, and error codes.
 19. ~~Design offline sync operations, cursor/change tracking, retry/idempotency handling, and conflict responses.~~ **Resolved 25 November 2026 — retry and idempotency are the entry id and `version` (§16.16, D-049), conflict responses are `409 VERSION_MISMATCH` with `changedFields` (§16.28, D-061), and change tracking is a per-organisation `changeSeq` with a pull feed of the caller's own entries (§16.31, D-064).**
-20. Define API versioning, pagination, security controls, deployment,
-    backups, and monitoring.
+20. ~~Define API versioning, pagination, security controls, deployment, backups, and monitoring.~~ **Versioning resolved 29 November 2026 (§16.50, D-083)** — inside `/v1` the contract changes additively only, a breaking change is a new major path served beside it, and `/v1` is retired no earlier than 12 months after the app release that speaks its successor, answering `410 API_VERSION_RETIRED` afterwards; **pagination was settled earlier** (§16.2, §16.3, §16.5; D-037, D-038, D-040). **The item stays open for the rest: security controls, deployment, backups and monitoring.**
 
 ------------------------------------------------------------------------
 
