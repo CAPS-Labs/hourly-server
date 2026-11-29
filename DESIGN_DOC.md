@@ -1280,7 +1280,20 @@ over a credential rather than minting a session — an enrolment grant for a dev
 a rejoin grant for a returning member, and an authorised registration for a
 newcomer who fills the form afterwards and becomes active in one submission. Three
 unauthenticated routes are added and `sign_in_requests` becomes `access_requests`
-(§16.49). Gaps not yet raised by any
+(§16.49). **D-083** — the compatibility policy: inside `/v1` the contract changes
+additively only — a new route, an optional request member, a response member, a value
+in an open enum, a new code for a new condition — while a removal, rename, type or format change, a
+tightened acceptance, a removed enum value, a changed status or code meaning, a changed
+ordering or a dropped route is breaking and needs a new major path; clients ignore
+response members they do not know and servers refuse request members they do not know,
+so a misspelling cannot write a record with a part missing; the successor is served by
+the same instance on the same origin and database, need not reproduce every old concept,
+and the old path is retired by a project release no earlier than 12 months after the app
+release that speaks the successor, announced in `Deprecation` and `Sunset` headers with
+`Hourly-API-Version` on every response and before a credential is spent, and afterwards
+answering `410 API_VERSION_RETIRED` with the supported versions on every path before
+authentication; a client keeps its offline queue across the update, and one code keeps
+one meaning across versions (§16.50). Gaps not yet raised by any
 section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until decided. The **D-032** row above is now answered: see D-041. This register should be reconciled with §§15–16 when the document is next consolidated. **Amended 28 November 2026 (D-078, §16.45):** D-004 is superseded — there is no self-registration — **and amended again 28 November 2026 (D-079, §16.46):** it exists in one shape, behind a join ticket, creating a pending membership and a session that reaches nothing — and D-005's credential is settled as an administrator-issued enrolment grant, so both rows read as history.
 
 ## 13. Outstanding decisions and recommended order
@@ -2303,9 +2316,9 @@ The following items remain unresolved. They should be addressed before or during
 
 **Flags (28 November 2026):** every still-open item below now carries the flag §17 defines — *Contract*, *Feature*, *Launch* or *Implementation* — so this list states what blocks drafting rather than leaving it to be inferred from the prose. A numbered item with no flag is settled, and says by which decision.
 
-**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. They are items 16, 17, 18, 23, 24 and 31. Item 29 also carries the flag, but it is the drafting work itself rather than a gap in front of it.
+**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. They are items 16, 17, 18, 23 and 24. Item 29 also carries the flag, but it is the drafting work itself rather than a gap in front of it.
 
-**Re-checked against D-077–D-082 (29 November 2026).** No item leaves the list. Those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17, 24 and 31 are untouched by D-077–D-082 and stand as written.
+**Re-checked against D-077–D-082 (29 November 2026).** That re-check removed no item: those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17 and 24 are untouched by D-077–D-082 and stand as written. **Since that re-check (29 November 2026):** item 31 has left the gate list — D-083 (§16.50) decides its Contract half, so the gates are five — and the item stays open only for its `Launch` half, which does not gate drafting.
 
 ### Priority 1 — Time-entry lifecycle and approval
 
@@ -2386,7 +2399,7 @@ The following items remain unresolved. They should be addressed before or during
 28. ~~Finalize database schema, constraints, and transaction requirements.~~ **Resolved 27 November 2026 — the engine, the stored anchor, the migrations, the indexes and the transaction boundaries are fixed (§16.36, D-069), and the per-table constraints, the uniqueness rules and the columns each of them fixes are recorded table by table (§16.37, D-070). What no decision has introduced — the assignment interval's types, the profile fields, the anchor's zone column — stays with its own item rather than this one.**
 29. **Contract** — this is the drafting work itself, not a gap to close before it. Define endpoint paths, HTTP methods, request/response DTOs, validation rules, and error codes.
 30. ~~Design offline synchronization operations, change tracking, retry/idempotency behavior, and conflict responses.~~ **Resolved 25 November 2026 — retry and idempotency are the entry id as the deduplication record with `version` guarding writes (§16.16, D-049), conflict responses are `409 VERSION_MISMATCH` carrying `current` and `changedFields` (§16.28, D-061), and change tracking is a per-organisation `changeSeq` with a pull feed of the caller's own entries, deletions included (§16.31, D-064).**
-31. **Contract** for the compatibility policy; **Launch** for security controls, deployment, backups and monitoring. Define API versioning, security controls, deployment, backups, and monitoring. **Deployment is per instance (§16.17, D-050), so API version skew between an installed app and an instance that upgrades on its own schedule is a supported state rather than a hypothetical. Versioning is contract-blocking, not operational polish.** **URL versioning settled 24 November 2026: every route is prefixed `/v1`, and every path in this record is written that way.** What remains open is the compatibility and deprecation policy — what an old client does against a `/v2` instance, and for how long `/v1` is served.
+31. ~~**Contract** for the compatibility policy.~~ **Compatibility policy resolved 29 November 2026 (§16.50, D-083):** inside `/v1` the contract changes additively only; a breaking change becomes a new major path served beside it; `/v1` is retired by a project release no earlier than 12 months after the app release that speaks its successor, announced with `Deprecation` and `Sunset`, and afterwards every `/v1` path answers `410 API_VERSION_RETIRED` before authentication. **URL versioning was settled on 24 November 2026:** every route is prefixed `/v1`, and every path in this record is written that way. **The item remains open, and remains flagged `Launch`, for its other half — security controls, deployment, backups and monitoring — which no decision has taken up.** Deployment is per instance (§16.17, D-050), so API version skew between an installed app and an instance that upgrades on its own schedule is a supported state rather than a hypothetical.
 
 Items outside the Contract flags may be combined or deferred where appropriate. The Contract-flagged items may not: they are settled before drafting, or the contract states them by accident.
 
@@ -2425,7 +2438,7 @@ Retrieval is specified end to end: live pages (§16.1), a total order (§16.3), 
 4. ~~**Retention policy**~~ — **Resolved 28 November 2026 (§16.39, D-072).** The record and the audit trail are never deleted; a session goes 30 days after it ends; a notification goes a month after it is read or at the organisation's mailbox window, never beyond 24 months; and the organisation sets that window and the window for resolved assignment requests, nothing else. §16.38's legal gap is answered for the record by deciding that it has no period, and remains open for the jurisdiction and the basis.
 5. ~~**The retention sweep**~~ — **Resolved 28 November 2026 (§16.40, D-073).** An in-process run at boot and daily at 03:00 in the organisation's time zone, one runner at a time under its own advisory lock, 500 rows a transaction and 10,000 a class a run, failures logged rather than fatal, one log line per run and no API surface. Two indexes on `notifications` are the only schema it adds.
 
-All other items in §15.12 remain unchanged and unresolved, except the ones a §16 decision has since closed: item 25's notification retention and its cleanup (§16.39, §16.40), item 27's first-administrator bootstrap (§16.44) and item 28's table-by-table schema (§16.37). Gaps that never appeared in §§13–15.12 at all are tracked separately as a decision backlog in §17 (B1–B20), which also flags which of them block the API contract. That backlog is now the active sequence, with B3 deferred by scope (D-048, §16.15) and every contract-blocking item settled: B1 (§16.13), B2 (§16.14), B4–B7 (§16.16–§16.19), B8 (§16.21), B12 (§16.22), B13 (§16.20), B14 (§16.23) and B16 (§16.24) — and B20, the import, added and resolved on 28 November 2026 by D-075 (§16.42), so nothing in that backlog blocks drafting. The entry-lifecycle questions not queued above are closed: the state machine (item 1, §16.25), material change (item 2, §16.26), preserved invalid submissions (item 5, §16.27), concurrent-edit reconciliation (item 6, §16.28), conflict values (item 21, §16.29), deletion (item 20, §16.30) item 14's edit authority (§16.32) and change tracking (item 30, §16.31) are settled, and the audit trail is settled as well (§16.34). §16.36 (D-069) then closes the backlog: B15's schema, migrations and indexes are decided, so every item B1–B19 is either settled or deferred by scope, and §16.37 (D-070) closes §15.12 item 28's table-by-table constraints, so the schema has no undecided table, and §16.38 (D-071) closes the anonymisation review; §16.39 (D-072) then sets the retention periods and §16.40 (D-073) the sweep that enforces them. §16.41 (D-074) then decides the report export — one read serialised as grouped JSON or detail CSV, administrator-only, synchronous and capped, and one audit row per file — and puts the import back into the MVP's scope, required and undecided; §16.42 (D-075) then decides it, and the backlog's last item closes; §16.43 (D-076) then settles the counting the head of §16 had deferred, closing that list as well.
+All other items in §15.12 remain unchanged and unresolved, except the ones a §16 decision has since closed: item 25's notification retention and its cleanup (§16.39, §16.40), item 27's first-administrator bootstrap (§16.44), item 28's table-by-table schema (§16.37) and item 31's compatibility half (§16.50). Gaps that never appeared in §§13–15.12 at all are tracked separately as a decision backlog in §17 (B1–B20), which also flags which of them block the API contract. That backlog is now the active sequence, with B3 deferred by scope (D-048, §16.15) and every contract-blocking item settled: B1 (§16.13), B2 (§16.14), B4–B7 (§16.16–§16.19), B8 (§16.21), B12 (§16.22), B13 (§16.20), B14 (§16.23) and B16 (§16.24) — and B20, the import, added and resolved on 28 November 2026 by D-075 (§16.42), so nothing in that backlog blocks drafting. The entry-lifecycle questions not queued above are closed: the state machine (item 1, §16.25), material change (item 2, §16.26), preserved invalid submissions (item 5, §16.27), concurrent-edit reconciliation (item 6, §16.28), conflict values (item 21, §16.29), deletion (item 20, §16.30) item 14's edit authority (§16.32) and change tracking (item 30, §16.31) are settled, and the audit trail is settled as well (§16.34). §16.36 (D-069) then closes the backlog: B15's schema, migrations and indexes are decided, so every item B1–B19 is either settled or deferred by scope, and §16.37 (D-070) closes §15.12 item 28's table-by-table constraints, so the schema has no undecided table, and §16.38 (D-071) closes the anonymisation review; §16.39 (D-072) then sets the retention periods and §16.40 (D-073) the sweep that enforces them. §16.41 (D-074) then decides the report export — one read serialised as grouped JSON or detail CSV, administrator-only, synchronous and capped, and one audit row per file — and puts the import back into the MVP's scope, required and undecided; §16.42 (D-075) then decides it, and the backlog's last item closes; §16.43 (D-076) then settles the counting the head of §16 had deferred, closing that list as well.
 
 ## 16.1 Retrieval consistency: live results
 
@@ -2572,6 +2585,7 @@ Errors use the envelope already illustrated in §10.5, now confirmed as the cont
 | `403` | `FORBIDDEN` (with field codes), `MEMBERSHIP_PENDING`, `JOIN_CLOSED`, `SIGN_IN_CLOSED` | Authenticated, but a supplied **filter value** lies outside the caller's scope (§15.8.9); a valid session whose membership is still `pending`, which reaches nothing until an administrator approves it (§16.46, D-079); a join ticket that is closed, expired, revoked, exhausted or unknown (§16.46, D-079); a sign-in request denied, expired or swept with its ticket (§16.47, D-080) |
 | `404` | `NOT_FOUND` | Addressed resource absent **or** outside scope — identical status and body either way |
 | `409` | `CONFLICT`, `VERSION_MISMATCH`, `DATE_NOT_ELIGIBLE`, `INVALID_TRANSITION`, `IMPORT_ALREADY_APPLIED`, `SIGN_IN_UNAVAILABLE` | State conflicts, including the in-place edit path of §15.5, an entry date outside the volunteer's eligibility (§16.24, D-057), and an approval decision the entry's state does not allow (§16.25, D-058). `VERSION_MISMATCH` alone carries `details.changedFields`, the names of the fields that moved (§16.28, D-061). A re-uploaded import file carries `IMPORT_ALREADY_APPLIED` (§16.42, D-075). A registration whose address already belongs to a live account carries `EMAIL_IN_USE`, one whose person is already a member here carries `ALREADY_A_MEMBER` (§16.46, D-079), and a sign-in attempt whose address resolves to no member who may sign in carries `SIGN_IN_UNAVAILABLE` (§16.47, D-080), identical for an address that does not exist and one that does |
+| `410` | `API_VERSION_RETIRED` | Every path under a version this instance no longer serves, refused before authentication, with `details.supportedVersions` naming the ones it does (§16.50, D-083) |
 | `413` | `PAYLOAD_TOO_LARGE`, `EXPORT_TOO_LARGE`, `IMPORT_TOO_LARGE` | Body over the 1 MiB cap, refused before it is parsed (D-053, §16.20); a report export over 100,000 rows (§16.41, D-074); an import over 10,000 rows (§16.42, D-075) |
 | `429` | `RATE_LIMITED` | Token bucket exhausted; carries `Retry-After` (D-053, §16.20) |
 | `500`, `503` | `INTERNAL_ERROR`, `SERVICE_UNAVAILABLE` | No internals, no identifiers |
@@ -10318,6 +10332,169 @@ rule 2. No code, action, notification type or index is added, so the counts in
 §16.34 rule 8, §16.36 rule 10 and §16.35 stay where they were.
 
 ------------------------------------------------------------------------
+## 16.50 Two promises: what a version keeps, and when it may be withdrawn
+
+**Confirmed decision (D-083) — 29 November 2026.**
+
+Item 31 left one question under its Contract flag: what an old client does against a
+`/v2` instance, and for how long `/v1` is served. URL versioning was already settled —
+every route is prefixed — and deployment is per instance (§16.17, D-050), which turns
+version skew from a hypothetical into the normal state: the operator upgrades the server
+on their own schedule, the app updates through a store on another, and a volunteer's
+phone can sit in a drawer through both. §16.24's 147-day-old shift is the record's own
+evidence that this happens. The question is therefore not whether to version, but what a
+version promises while it is served and what happens when it is not.
+
+**Rules.**
+
+1. **Inside a major path, the contract only grows.** Allowed without a new version: a new
+   route, an optional request member, a response member, a value in a field the contract
+   declares open, a new code for a new condition, and a wider accepted range where the
+   old range stays accepted. Breaking, and therefore a new major path: removing or
+   renaming a member, changing a type or a format, tightening the validation of a value
+   already accepted, removing an enum value, changing the meaning of an existing code or
+   status, changing an ordering or a default a client can observe, and removing a route.
+   `items`, `nextCursor`, `pageSize` and `error.code` are frozen by it (D-040).
+
+2. **A value may be added to an open enum, never to a closed one.** §16.4's
+   `details.errors[].code` is open by declaration, and so is any field whose definition
+   says clients must tolerate a value they do not know. A set the client is expected to
+   switch on — `approval_status`, a membership's `status` — grows only in a new major
+   path, because an old client meeting an unknown value either fails or guesses, and a
+   guess about whether hours were approved is the wrong kind of guess.
+
+3. **Tolerance is asymmetric.** A client ignores response members it does not know; a
+   server refuses request members it does not know, as `400 VALIDATION_FAILED` carrying
+   the field code `UNKNOWN_FIELD`. Tolerance outwards is what lets an old app read a new
+   response; refusal inwards is what stops a misspelled `startedAt` from writing an entry
+   with no start and leaving a coordinator to notice. The price is in the costs below: a
+   feature that sends a new member needs an instance that knows it, and the app hides that
+   feature when the instance's version says it is older.
+
+4. **A breaking change is a new major path on the same instance.** `/v2` sits beside
+   `/v1` at the same origin, over the same database, served by the same process; `/v1`
+   becomes an adapter over the newer schema. It need not reproduce every `/v1` concept —
+   that is what makes it breaking. It may share sessions, because a session is a row and
+   nothing in it names a version, unless authentication itself is what changes, in which
+   case the session model is part of the change. No second deployment, no second address
+   for the app to learn.
+
+5. **Retirement is a project release, not an operator's timer.** `/v1` may be retired no
+   earlier than 12 months after the app release that speaks its successor. The floor is
+   the app's adoption lag, not the operator's upgrade schedule: an operator may keep an
+   older release and serve `/v1` for as long as they choose, but nobody who upgrades is
+   forced out sooner than a year after the app can speak the new path. Twelve is a
+   judgement and is stated as one.
+
+6. **The signal arrives before the retirement does.** From the first release that serves
+   `/v2`, every `/v1` response carries `Deprecation` and, once a date is fixed, `Sunset`;
+   every response of every version carries `Hourly-API-Version`; and the instance exposes
+   its API version before a credential is spent, which obliges §16.17's still-open
+   handshake without deciding its route or its body. A phone that has been off for five
+   months must learn where it stands before it spends a grant or a photograph of a slide.
+
+7. **After retirement, every `/v1` path answers `410 API_VERSION_RETIRED`.** Before
+   authentication, with `details.supportedVersions`, so no credential is spent and the
+   failure is not mistaken for a wrong address. Not `404`: that is what a mistyped address
+   returns, and it sends a volunteer to retype an address that was correct. Not `426`:
+   the client cannot upgrade the request; it has to upgrade the app.
+
+8. **The client keeps the queue.** A version refusal never discards a queued submission,
+   and the app must carry the queue across its own update. This is the one rule here the
+   server cannot enforce and the one whose absence would lose real work — a volunteer's
+   fortnight of shifts is not a cache to clear because the instance moved on.
+
+9. **A newer app against an older instance is the same failure, gentler.** The app serves
+   the oldest instance version it claims to support; where it cannot, it says so before a
+   credential is spent and leaves the queue intact. Within one major path an old instance
+   needs nothing from the app: rule 1 makes new members invisible to an old client, and
+   rule 3 makes an unsupported new member an error the app can catch and retry without.
+
+10. **One code keeps one meaning across versions.** A code may be absent from a
+    successor; it is never reused with another meaning (D-039). The inventory is per major
+    path, and `API_VERSION_RETIRED` belongs to every version, because it is what a retired
+    path says.
+
+**The shapes.**
+
+```http
+GET /v1/time-entries?pageSize=50 HTTP/1.1
+Host: pantry.example.org
+Authorization: Bearer <token>
+```
+
+```http
+HTTP/1.1 410 Gone
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "API_VERSION_RETIRED",
+    "message": "This version of the API is no longer served. Update Hourly and try again.",
+    "requestId": "0193a0f4-6b1e-7c2d-8f3a-5d9e7b1c4a62",
+    "details": { "supportedVersions": ["v2"] }
+  }
+}
+```
+
+**Considered and rejected.**
+
+- **Per-request negotiation** — `Accept: application/vnd.hourly.v1+json`, or a version
+  header on every call. One path forever, and a compatibility branch on every route for
+  one client, with a matrix that is thorough on the day it is written and untested six
+  months later.
+- **A calendar date in the path** (`/2026-11/`). It reads as a version without being one,
+  and it implies periodic churn the project does not have.
+- **Serving `/v1` indefinitely with no successor mechanism.** It answers "for how long"
+  with "forever", which is not an answer, and the schema accumulates the ghosts of shapes
+  nobody will retire.
+- **A hard cutover, app and server updated together.** The drawer phone, which §16.24 and
+  §16.17 exist to protect, loses its queue in the one upgrade it did not see.
+- **Ignoring unknown request members.** The tolerant variant, rejected because it makes a
+  misspelt field a silent partial write in the record this system is made of.
+
+**Accepted costs.**
+
+- **Twelve months is a judgement.** It is long enough for an app's adoption and short
+  enough that two code paths are not a permanent tax; it is not derived from any
+  measurement the record has.
+- **An adapter can outlive its feasibility.** `/v1` over a `/v2` schema holds while the
+  data still expresses both; when it cannot, retirement arrives early or the schema keeps
+  v1's ghost. The second is the worse outcome and the one a schedule invites.
+- **Strict request members tie a feature to an upgrade.** A volunteer whose instance is
+  older sees "your organiser needs to update" for something another organisation already
+  has, and the app has to hide it cleanly rather than fail on submit.
+- **Two inventories while both paths live.** Two error tables, two sets of route tests and
+  two answer shapes for a year, and a client that can reach both by retrying the other
+  path.
+- **A dormant phone cannot submit until it updates.** The queue survives, but the person
+  meets a store they may not be able to use, on a device the project does not control.
+- **The retirement date is the app's promise, not the instance's.** An operator who stops
+  applying releases will serve `/v1` forever and keep meeting inputs nobody tests any
+  more; that is their choice, made visible.
+- **`410` names the supported versions.** A stranger who probes a retired path learns
+  which API version the instance runs — trivial, and the price of an actionable answer.
+
+**Left open.** §16.17's handshake — whether the app confirms an address before asking for
+credentials, and what an unauthenticated request to that address returns; this decision
+requires only that the version is among the answers and that it arrives before a
+credential is spent. Item 31's `Launch` half — security controls, deployment, backups and
+monitoring — which is not a contract question and is not touched here. Whether the app
+shows a notice ahead of a `Sunset` date, which is a client decision. And what `/v2` would
+actually change: this decides the mechanism, and no breaking change is pending.
+
+**Resolves and amends.** It closes §15.12 item 31's **Contract** half — the compatibility
+and deprecation policy — and leaves the item open and `Launch`-flagged for its other
+half, so the list of Contract gates falls from six to five. It amends §16.4's status and
+code table with a `410` row and registers `API_VERSION_RETIRED`. It obliges §16.17's
+handshake to expose the API version before a credential is spent, and decides nothing
+else about that handshake. It confirms D-039's one-meaning rule per version and D-040's
+frozen envelope names, and it follows D-069 rule 7's refusal-over-guess posture: an
+instance that cannot serve a client says so in one line rather than half-answering. It
+adds no route, audit action, notification type, index or unauthenticated route — §16.23's
+nine and §16.36's seven stand — and it records itself in the §12 register.
+
+------------------------------------------------------------------------
 # 17. Decision backlog: gaps not yet raised
 
 **Status:** planning register, 22 November 2026. Not decisions.
@@ -10366,6 +10543,6 @@ rounding each have one set of hours to act on. The audit trail is settled too (�
 
 **What must land before contract drafting.** B1, B2 and B16 were unavoidable, and all three are settled (§16.13, §16.14, §16.24), so the contract was unblocked on 27 November 2026. B20 blocked it again for part of 28 November 2026, until D-075 (§16.42) decided the MVP's import — its route, payload, error codes and attribution rules. Every item in this table is now settled or deferred by scope. B3 was on that list and has left it with the server timer (D-048); it returns if that feature does. B14 has left it too (§16.23): the session model is the whole of what the authentication routes needed. B8 has left that list (§16.21), the other collection routes now having a shape to be drafted against, and B13 has left it too (§16.20); B12 has left it as well (§16.22), every mutation now having a shape. B10 has left that list too (§16.35), so the mailbox's routes, rows and two indexes were part of B15's work, and B11's trail joined it with §16.34. All of it is now decided (§16.36, D-069), which is why this list is closed. B7 has left that list (§16.19).
 
-**Amended 29 November 2026.** This table is no longer the whole of what stands between the record and a contract. It is closed, but §15.12 still carries six Contract-flagged items — 16, 17, 18, 23, 24 and 31 — and those, not anything here, are what must land before drafting.
+**Amended 29 November 2026.** This table is no longer the whole of what stands between the record and a contract. It is closed, but §15.12 still carries five Contract-flagged items — 16, 17, 18, 23 and 24 — and those, not anything here, are what must land before drafting. Item 31 has left that list (§16.50, D-083), and B3 remains deferred by scope.
 
-**Order proposed:** none — the backlog is closed again. It closed on 27 November 2026 (B15, §16.36, D-069), reopened for the one item the import's return to scope created, and closed on 28 November 2026 when D-075 answered it (§16.42); B3 stays deferred by scope (D-048) and B17–B19 remain features. What remains is §15.12's six Contract-flagged items and then item 29's drafting, the table-by-table constraints having landed in §16.37 (D-070).
+**Order proposed:** none — the backlog is closed again. It closed on 27 November 2026 (B15, §16.36, D-069), reopened for the one item the import's return to scope created, and closed on 28 November 2026 when D-075 answered it (§16.42); B3 stays deferred by scope (D-048) and B17–B19 remain features. What remains is §15.12's five Contract-flagged items and then item 29's drafting, the table-by-table constraints having landed in §16.37 (D-070).

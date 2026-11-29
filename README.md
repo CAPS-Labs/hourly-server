@@ -17,9 +17,9 @@ reviews them according to the organisation's policy.
 ## Status: design phase
 
 There is no application code yet — no `src/` directory, no routes, no database
-schema in the repo. `DESIGN_DOC.md` (≈10,400 lines) is the project's only source of
+schema in the repo. `DESIGN_DOC.md` (≈10,500 lines) is the project's only source of
 truth: a living decision record, not a finished API specification. It holds
-decisions D-001–D-082, the outstanding-decisions list maintained at the head of
+decisions D-001–D-083, the outstanding-decisions list maintained at the head of
 §16, and a backlog of gaps never yet raised as B1–B20 in §17.
 
 Read the design doc before writing any code. Most of what follows is a summary of
@@ -98,6 +98,11 @@ is authoritative.
   are the other ways in (D-078–D-081). The session is a 30-minute access token over a
   single-use rotating refresh token with a 120-second replay grace, 180-day idle /
   400-day absolute limits, and revocation that lands on the next request (D-056, D-078).
+- **API versions**: changes inside `/v1` are additive only; a breaking change is a new
+  major path served beside it, and `/v1` is retired by a project release no earlier than
+  12 months after the app release that speaks its successor, signalled with `Deprecation`
+  and `Sunset` and afterwards answering `410 API_VERSION_RETIRED`. Clients ignore unknown
+  response members; servers refuse unknown request members as `UNKNOWN_FIELD` (D-083).
 - **Load control**: 300 requests/min per user, 60/min per address, 1 MiB body cap,
   server-minted `X-Request-Id` on every response (D-053).
 - **Also specified**: an insert-only audit trail (`GET /v1/audit-log`, D-067), in-app
@@ -125,16 +130,19 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 - **Contract drafting itself** — §17's backlog is closed, so the drafting work is
   §15.12 item 29: endpoint paths, HTTP methods, DTOs, validation rules and error codes.
-- **§15.12 items that gate the contract**, each now only for the part named: departure's
-  effect on pending assignment requests (16; entries are settled by D-065),
+- **§15.12 items that gate the contract** (five), each only for the part named:
+  departure's effect on pending assignment requests (16; entries are settled by D-065),
   assignment-boundary timestamps and the assignment interval's types (17), the act of
   removing an active membership (18; removal's effects and restoration are settled — a
   rejoin writes a new membership, D-081), the profile field set and how an address or name
-  changes (23; verification is settled as nonexistent, D-078 and D-079), policy changes on
-  pending assignment requests (24), and the `/v1` compatibility and deprecation policy (31).
+  changes (23; verification is settled as nonexistent, D-078 and D-079), and policy changes
+  on pending assignment requests (24).
+- **Item 31's other half**: the `/v1` compatibility and deprecation policy is decided
+  (D-083), but security controls, deployment, backups and monitoring are still open — they
+  are flagged `Launch`, so they gate real data rather than the contract.
 - **B3 — timer semantics**: deferred, not resolved; it returns only if a server timer
   is added back.
 
 ---
 
-Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-082. No code has been reviewed against this summary.
+Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-083. No code has been reviewed against this summary.
