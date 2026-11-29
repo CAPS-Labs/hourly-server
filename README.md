@@ -17,9 +17,9 @@ reviews them according to the organisation's policy.
 ## Status: design phase
 
 There is no application code yet — no `src/` directory, no routes, no database
-schema in the repo. `DESIGN_DOC.md` (≈10,500 lines) is the project's only source of
+schema in the repo. `DESIGN_DOC.md` (≈11,500 lines) is the project's only source of
 truth: a living decision record, not a finished API specification. It holds
-decisions D-001–D-088, the outstanding-decisions list maintained at the head of
+decisions D-001–D-089, the outstanding-decisions list maintained at the head of
 §16, and a backlog of gaps never yet raised as B1–B20 in §17.
 
 Read the design doc before writing any code. Most of what follows is a summary of
@@ -70,7 +70,9 @@ is authoritative.
   are allowed only with a written description. An assignment's interval is two instants
   plus the organisation-zone dates they fell on, written once: a timestamped entry must
   end by the boundary instant (within D-057's five-minute tolerance) and a duration-only
-  entry may use the whole boundary date (D-084).
+  entry may use the whole boundary date (D-084). A volunteer leaves at once by their
+  own act, with no approval mode; removing someone is a separate act with its own
+  authority (D-089).
 - **No server-side timer.** The MVP has no timer resource or route; timing is a
   device-side stopwatch whose output is a pre-filled manual entry (D-048).
 - **An entry** carries a client-generated UUID, an integer `version`, either
@@ -146,4 +148,4 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 ---
 
-Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-088. No code has been reviewed against this summary.
+Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-089. No code has been reviewed against this summary.
