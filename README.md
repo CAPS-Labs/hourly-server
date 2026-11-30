@@ -17,9 +17,9 @@ reviews them according to the organisation's policy.
 ## Status: design phase
 
 There is no application code yet — no `src/` directory, no routes, no database
-schema in the repo. `DESIGN_DOC.md` (≈11,700 lines) is the project's only source of
+schema in the repo. `DESIGN_DOC.md` (≈12,100 lines) is the project's only source of
 truth: a living decision record, not a finished API specification. It holds
-decisions D-001–D-090, the outstanding-decisions list maintained at the head of
+decisions D-001–D-091, the outstanding-decisions list maintained at the head of
 §16, and a backlog of gaps never yet raised as B1–B20 in §17.
 
 Read the design doc before writing any code. Most of what follows is a summary of
@@ -78,7 +78,8 @@ is authoritative.
   request an administrator approves — the project is written on approval,
   `active`, with the requester as its first coordinator — while an administrator's
   own creation is never queued and carries no grant. The project table has no
-  `pending` state (D-090).
+  `pending` state, and the pending queue is badged for administrators while the
+  setting is on (D-090, D-091).
 - **No server-side timer.** The MVP has no timer resource or route; timing is a
   device-side stopwatch whose output is a pre-filled manual entry (D-048).
 - **An entry** carries a client-generated UUID, an integer `version`, either
@@ -120,7 +121,8 @@ is authoritative.
   notifications written in the act's own transaction (D-068), a change feed at
     `GET /v1/sync` keyed by a per-organisation `changeSeq` (D-064), self-service
 export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
-  `GET /v1/me/counts` (D-076).
+  `GET /v1/me/counts` — three integers, plus a fourth for an administrator's
+  pending project-creation requests while the setting is on (D-076, D-091).
 - **Import**: `POST /v1/imports` takes a CSV of time entries against members,
   projects, activities and assignments that already exist. Administrators only;
   every row is checked by the routes' own rules; the whole file applies or none of
@@ -147,7 +149,8 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
   D-084, departure's effect on pending requests D-085, the removal act D-086, the
   profile — two fields, edited by their owner at `PATCH /v1/me` — D-087, and
   project-creation approval, whose request table replaces the pending project the
-  record once described, D-090.
+  record once described, D-090; the fourth badge, an administrator-only count of
+  pending project-creation requests, absent while the setting is off, is D-091.
 - **Item 31's other half**: the `/v1` compatibility and deprecation policy is decided
   (D-083), but security controls, deployment, backups and monitoring are still open — they
   are flagged `Launch`, so they gate real data rather than the contract.
@@ -156,4 +159,4 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 ---
 
-Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-090. No code has been reviewed against this summary.
+Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-091. No code has been reviewed against this summary.

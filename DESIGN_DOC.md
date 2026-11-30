@@ -1272,7 +1272,7 @@ transaction, carrying the actor, the entity, the action, the `requestId`
 and the fields that moved with their before and after; actors survive
 anonymisation and the erasure is itself a row; read scope mirrors the
 entity's; one filtered `GET /v1/audit-log` ordered `at` then `id`; reads,
-refusals and replays are not audited (§16.34). **D-068** — notifications: in-app only; one row per recipient written in the act's own transaction, with the recipient set resolved at write time and the actor never notified; thirteen fixed types and an explicit raises-nothing list; exactly once per act by a uniqueness constraint; unread is `readAt`; marking read is one bulk call answering `{"updated": n}` with no rows; deleting is a hard `204` of the caller's own row; no administrator access; reads and deletes are neither audited nor in the change feed; retention settled 28 November 2026 — a month after reading, the organisation's mailbox window when unread (§16.39, D-072). **Amended 30 November 2026 (§16.57, D-090):** thirteen types, `PROJECT_CREATION_APPROVED` and `PROJECT_CREATION_REJECTED` joining for the request an approval turns into a project. **D-069** — schema, migrations and indexes: PostgreSQL, one stored `local_anchor` (the work's local date and time) replacing the read-time derivation and the two-column projection, so the list order, the date filter and the cursor read one value; migrations that only add, fill and later remove, behind a schema-version guard that refuses to start against a newer database, an advisory lock at boot and a rehearsed restore; eight performance indexes, each named to the query that forces it — five when D-069 was recorded, three added since — plus seven uniqueness rules (§16.37 carries the per-table inventory); and an install epoch in every cursor, bumped on a restore, so clients re-sync instead of waiting forever (§16.36). **D-070** — the tables and their constraints: a membership's status is `active`, `inactive` or `removed`, with at most one non-removed membership per person and the role on the membership; a project's name need not be unique; a coordinator is a `project_coordinators` grant and never an assignment type; `time_entries` stores no `project_id`, its activity being its project claim, so `projectId` is derived on read and not accepted on write; the coordinator edit switch defaults off; one person may hold one pending assignment request per project; the entry's field is `notes`; and anonymisation is handed to a review of its own. Its per-table constraints give the engine the ones it can hold — the activity or the project-less description, the two entry shapes, the decision fields agreeing with `approval_status`, the all-or-none deletion triple — plus four uniqueness constraints, and name the rules it cannot (overlap, eligibility, self-approval, the last administrator, notification fan-out, audit immutability by privilege rather than trigger) with the layer that does (§16.37). **D-071** — anonymisation on its own terms: erasure stays as one administrator's act against one person, the user row pseudonymised in place as "Former member" at `erased@invalid`, the work and its attributions intact, the erasure's own row naming the destroyed fields without their values, the mailbox emptied under that row and not audited per notification, the claim corrected from anonymity to pseudonymisation, and the jurisdiction, lawful basis and retention period the record cannot supply written down as the operator's to decide (§16.38). **D-072** — retention: a period is the age at which the instance deletes a row itself, distinct from expiry, soft deletion and erasure; the organisational record and the audit trail are never deleted; a session is deleted 30 days after it ends, with its refresh-token hashes; a notification is deleted a month after it is read and, unread, at the organisation's mailbox window, whichever comes first; an organisation may set that window (1–24 months, default 12) and the window for resolved assignment requests (6 months to never, default never), shortening taking effect at the next sweep after a confirmation; nothing else is configurable; and the mechanism that enforces all of it is left open by name (§16.39), which §16.40 then decides. **D-073** — the retention sweep: an in-process housekeeping run in the API server, once at boot after the schema guard and daily at 03:00 in the organisation's time zone, guarded by a non-blocking advisory lock of its own so one runner deletes at a time; 500 rows per transaction and at most 10,000 per class per run; the organisation's windows and the deployment's session limits read at the start of each run; a failed batch logged and left for the next run rather than blocking startup; one log line per run and no endpoint, audit row or change-feed entry; and two `notifications` indexes admitted by §16.37 rule 10, which now counts seven (§16.40). **D-074** — the report export: `format=json|csv` on the one report route, the grouped JSON unchanged and CSV carrying the detail rows those totals were summed from, both taken from one read-only `REPEATABLE READ` transaction so the file and the report cannot disagree; synchronous and streamed, capped at 100,000 rows and 60 seconds and refused as `413 EXPORT_TOO_LARGE` before the first byte, with no job queue, no stored artifact and nothing to expire; columns `workDate, memberName, memberId, project, activity, startedAt, durationSeconds, hours, approvalStatus` with `hours` rounded once to two decimals half-up, no address and no notes, and an erased member reading "Former member"; administrators only, coordinators keeping the JSON report; one audit row per started export with `action="export"` and the filters in `changes`, written before the stream, which amends §16.34's "a report leaves no audit row" and adds `export` to its vocabulary; and the import, recommended out of the MVP, put back into scope on the same day as a decision still to be taken (§16.41). **D-075** — the import: one `POST /v1/imports` taking a CSV of time entries against members, projects, activities and assignments that already exist, none of which the import creates; administrators only; every row checked by the routes' own rules (60–86,400 seconds, the five-minute future tolerance, assignment eligibility, the activity belonging to the stated project), the whole file applied or none of it, with `?dryRun=true` reporting the same problems and writing nothing; duplicates refused by the file's SHA-256 (`409 IMPORT_ALREADY_APPLIED`) and by member, work date, start and length, never silently skipped; 10,000 rows and 1 MiB within 60 seconds, refused as `413 IMPORT_TOO_LARGE`; the member is the author and the administrator the actor, with only `approved` and `not_required` rows accepted and the importer recorded as having asserted the approval; one `import` audit row per file and none per imported entry, which amends §16.34 rule 1; and no install-epoch bump, because an import only inserts (§16.42). **D-076** — counting for UI elements: one caller-scoped `GET /v1/me/counts` returning three integers — unread notifications, pending approvals in the caller's scope, and pending assignment requests awaiting the caller — each defined by the same predicate as the list it summarises, computed in one statement at read time and never stored or cached; `computedAt` for freshness; a key absent rather than zero when the caller has no such queue; the coordinator's badge as one number across all their projects; no count in any list body, resource or mutation, and a fourth counter a decision of its own; and no new index, the two queue counters running on the scan §16.36 rule 11 already accepts, so the performance inventory stays at seven (§16.43). **D-077** — the first-administrator bootstrap: one installation command run at the instance's own shell before the server first serves, writing the organisation row, one user and one active `administrator` membership in one transaction; it refuses while any active administrator exists and offers no `--force`; it adopts an existing address but refuses an anonymised one; it runs boot's migrator under boot's lock and leaves the credential to D-078 (§16.45); and it writes no audit row, amending §16.34 rule 1, because an installation has no authenticated caller (§16.44). **D-078** — the credential: there is none; an administrator issues a single-use enrolment grant for a named person, shown as a QR code or read aloud as twelve Crockford base32 characters (60 bits, HMAC-SHA256 at rest, unique on `code_hash`), live for 48 hours by default and configurable from 1 hour to 7 days, void after five attempts; redeemed at an unauthenticated `POST /v1/auth/enrol`, which mints a D-056 session and so keeps the token-minting routes at two; issued by an administrator for an approved membership only, by a volunteer for their own additional device, and — for the first administrator that D-077's installation command creates — by a console command rather than by the installation; no password, no email, no third party and no self-registration; sessions now idle out at 180 days and die absolutely at 400; the audit vocabulary gains `enrolment_issued` and `enrolled`; and the client's storage obligations — Keychain `ThisDeviceOnly`, Keystore, backup exclusion, no deep links — are part of the contract (§16.45). **D-079** — the join ticket: a reusable, count-capped, hour-long door
+refusals and replays are not audited (§16.34). **D-068** — notifications: in-app only; one row per recipient written in the act's own transaction, with the recipient set resolved at write time and the actor never notified; thirteen fixed types and an explicit raises-nothing list; exactly once per act by a uniqueness constraint; unread is `readAt`; marking read is one bulk call answering `{"updated": n}` with no rows; deleting is a hard `204` of the caller's own row; no administrator access; reads and deletes are neither audited nor in the change feed; retention settled 28 November 2026 — a month after reading, the organisation's mailbox window when unread (§16.39, D-072). **Amended 30 November 2026 (§16.57, D-090):** thirteen types, `PROJECT_CREATION_APPROVED` and `PROJECT_CREATION_REJECTED` joining for the request an approval turns into a project. **D-069** — schema, migrations and indexes: PostgreSQL, one stored `local_anchor` (the work's local date and time) replacing the read-time derivation and the two-column projection, so the list order, the date filter and the cursor read one value; migrations that only add, fill and later remove, behind a schema-version guard that refuses to start against a newer database, an advisory lock at boot and a rehearsed restore; eight performance indexes, each named to the query that forces it — five when D-069 was recorded, three added since — plus seven uniqueness rules (§16.37 carries the per-table inventory); and an install epoch in every cursor, bumped on a restore, so clients re-sync instead of waiting forever (§16.36). **D-070** — the tables and their constraints: a membership's status is `active`, `inactive` or `removed`, with at most one non-removed membership per person and the role on the membership; a project's name need not be unique; a coordinator is a `project_coordinators` grant and never an assignment type; `time_entries` stores no `project_id`, its activity being its project claim, so `projectId` is derived on read and not accepted on write; the coordinator edit switch defaults off; one person may hold one pending assignment request per project; the entry's field is `notes`; and anonymisation is handed to a review of its own. Its per-table constraints give the engine the ones it can hold — the activity or the project-less description, the two entry shapes, the decision fields agreeing with `approval_status`, the all-or-none deletion triple — plus four uniqueness constraints, and name the rules it cannot (overlap, eligibility, self-approval, the last administrator, notification fan-out, audit immutability by privilege rather than trigger) with the layer that does (§16.37). **D-071** — anonymisation on its own terms: erasure stays as one administrator's act against one person, the user row pseudonymised in place as "Former member" at `erased@invalid`, the work and its attributions intact, the erasure's own row naming the destroyed fields without their values, the mailbox emptied under that row and not audited per notification, the claim corrected from anonymity to pseudonymisation, and the jurisdiction, lawful basis and retention period the record cannot supply written down as the operator's to decide (§16.38). **D-072** — retention: a period is the age at which the instance deletes a row itself, distinct from expiry, soft deletion and erasure; the organisational record and the audit trail are never deleted; a session is deleted 30 days after it ends, with its refresh-token hashes; a notification is deleted a month after it is read and, unread, at the organisation's mailbox window, whichever comes first; an organisation may set that window (1–24 months, default 12) and the window for resolved assignment requests (6 months to never, default never), shortening taking effect at the next sweep after a confirmation; nothing else is configurable; and the mechanism that enforces all of it is left open by name (§16.39), which §16.40 then decides. **D-073** — the retention sweep: an in-process housekeeping run in the API server, once at boot after the schema guard and daily at 03:00 in the organisation's time zone, guarded by a non-blocking advisory lock of its own so one runner deletes at a time; 500 rows per transaction and at most 10,000 per class per run; the organisation's windows and the deployment's session limits read at the start of each run; a failed batch logged and left for the next run rather than blocking startup; one log line per run and no endpoint, audit row or change-feed entry; and two `notifications` indexes admitted by §16.37 rule 10, which now counts seven (§16.40). **D-074** — the report export: `format=json|csv` on the one report route, the grouped JSON unchanged and CSV carrying the detail rows those totals were summed from, both taken from one read-only `REPEATABLE READ` transaction so the file and the report cannot disagree; synchronous and streamed, capped at 100,000 rows and 60 seconds and refused as `413 EXPORT_TOO_LARGE` before the first byte, with no job queue, no stored artifact and nothing to expire; columns `workDate, memberName, memberId, project, activity, startedAt, durationSeconds, hours, approvalStatus` with `hours` rounded once to two decimals half-up, no address and no notes, and an erased member reading "Former member"; administrators only, coordinators keeping the JSON report; one audit row per started export with `action="export"` and the filters in `changes`, written before the stream, which amends §16.34's "a report leaves no audit row" and adds `export` to its vocabulary; and the import, recommended out of the MVP, put back into scope on the same day as a decision still to be taken (§16.41). **D-075** — the import: one `POST /v1/imports` taking a CSV of time entries against members, projects, activities and assignments that already exist, none of which the import creates; administrators only; every row checked by the routes' own rules (60–86,400 seconds, the five-minute future tolerance, assignment eligibility, the activity belonging to the stated project), the whole file applied or none of it, with `?dryRun=true` reporting the same problems and writing nothing; duplicates refused by the file's SHA-256 (`409 IMPORT_ALREADY_APPLIED`) and by member, work date, start and length, never silently skipped; 10,000 rows and 1 MiB within 60 seconds, refused as `413 IMPORT_TOO_LARGE`; the member is the author and the administrator the actor, with only `approved` and `not_required` rows accepted and the importer recorded as having asserted the approval; one `import` audit row per file and none per imported entry, which amends §16.34 rule 1; and no install-epoch bump, because an import only inserts (§16.42). **D-076** — counting for UI elements: one caller-scoped `GET /v1/me/counts` returning three integers — unread notifications, pending approvals in the caller's scope, and pending assignment requests awaiting the caller — each defined by the same predicate as the list it summarises, computed in one statement at read time and never stored or cached; `computedAt` for freshness; a key absent rather than zero when the caller has no such queue; the coordinator's badge as one number across all their projects; no count in any list body, resource or mutation, and a fourth counter a decision of its own; and no new index, the two queue counters running on the scan §16.36 rule 11 already accepts, so the performance inventory stays at seven (§16.43). **Amended 30 November 2026 (§16.58, D-091):** a fourth integer, `pendingProjectCreationRequests`, for an administrator while `projectCreationRequiresApproval` is on and absent when it is off; the count adds no index, so the inventory is eight with §16.51's addition and seven uniqueness rules. **D-077** — the first-administrator bootstrap: one installation command run at the instance's own shell before the server first serves, writing the organisation row, one user and one active `administrator` membership in one transaction; it refuses while any active administrator exists and offers no `--force`; it adopts an existing address but refuses an anonymised one; it runs boot's migrator under boot's lock and leaves the credential to D-078 (§16.45); and it writes no audit row, amending §16.34 rule 1, because an installation has no authenticated caller (§16.44). **D-078** — the credential: there is none; an administrator issues a single-use enrolment grant for a named person, shown as a QR code or read aloud as twelve Crockford base32 characters (60 bits, HMAC-SHA256 at rest, unique on `code_hash`), live for 48 hours by default and configurable from 1 hour to 7 days, void after five attempts; redeemed at an unauthenticated `POST /v1/auth/enrol`, which mints a D-056 session and so keeps the token-minting routes at two; issued by an administrator for an approved membership only, by a volunteer for their own additional device, and — for the first administrator that D-077's installation command creates — by a console command rather than by the installation; no password, no email, no third party and no self-registration; sessions now idle out at 180 days and die absolutely at 400; the audit vocabulary gains `enrolment_issued` and `enrolled`; and the client's storage obligations — Keychain `ThisDeviceOnly`, Keystore, backup exclusion, no deep links — are part of the contract (§16.45). **D-079** — the join ticket: a reusable, count-capped, hour-long door
 (`join_tickets`, unique on `code_hash`, 1 hour by default and configurable from
 10 minutes to 4 hours, 20 admissions by default and 100 at most) shown as one QR
 to a room, redeemed by an unauthenticated `POST /v1/auth/join` that creates the
@@ -1323,7 +1323,7 @@ release that speaks the successor, announced in `Deprecation` and `Sunset` heade
 `Hourly-API-Version` on every response and before a credential is spent, and afterwards
 answering `410 API_VERSION_RETIRED` with the supported versions on every path before
 authentication; a client keeps its offline queue across the update, and one code keeps
-one meaning across versions (§16.50). **D-090** — project creation under approval: `projectCreationRequiresApproval` is act-time on `POST /v1/projects` and a submission policy for the request it forces — with the setting on, a member without the administrator role creates a project only by filing `POST /v1/project-creation-requests`, which an administrator approves at `POST /v1/project-creation-requests/{id}/approval` (the project written then, `active`, with the requester granted first coordinator and `granted_by` the approver, two audit rows under one `requestId`) or rejects at `…/{id}/rejection`, answering `200` with the request either way; the five statuses are assignment requests' five, withdrawal is the requester's own act, a membership ending cancels what it leaves pending, and the queue stays decidable after the setting moves; an administrator's own creation is never queued and carries no grant; `projects` gains no state, and no setting, error code or index is added; `project_creation_request` joins D-067's entity types as the ninth and D-068's types become thirteen, `PROJECT_CREATION_APPROVED` and `PROJECT_CREATION_REJECTED` both going to the requester and neither to an administrator (§16.57). **D-089** — leaving and removal: a volunteer ends their own assignment at once at `POST /v1/assignments/{id}/departure`, with no approval mode, no organisation setting and no departure request — §5.4's two-mode requirement is withdrawn rather than built — while removing someone is a separate act at `POST /v1/assignments/{id}/removal`, by an administrator or a coordinator holding an active grant on the project, raising the existing `ASSIGNMENT_ENDED` to the person removed; both write D-084's `ended_at`, `ends_on` and `ended_by`, the first write wins and a second call answers `200` with the row as it stands, a departure writes one `ASSIGNMENT_ENDED` row per coordinator holding an active grant on the project at the instant of the write, with the actor excluded from their own act's notifications and an administrator without a grant not a recipient, while a removal raises the same type to the person removed; no table, column, index, setting, error code or notification type is added (§16.56). **D-088** — a policy change and the work in flight: a setting is either a submission policy, which governs work by the instant the server accepts it, or an act-time permission, read when someone acts — and a change never converts what is already pending: turning assignment approval off does not auto-approve requests, turning it on neither cancels them nor back-fills requests for existing assignments, a pending entry keeps its handling, and a pending membership or access request stays an administrator's decision; the volunteer's escape from a queue nobody needs is to withdraw and join directly, and act-time switches like the coordinator edit switch apply to the next act only; a settings change is one administrator's audited act, effective on acceptance, with `organisation` joining D-067's entity types as the eighth so the row has an entity to name; no policy is copied onto rows, because `approvalStatus`, a request's existence and a membership's `pending` status already record how each entered (§16.55). **D-087** — the profile: two fields, `displayName` and `email`, and only two — §16.37's single `display_name` supersedes §3.4's first/last proposal, which no table ever carried — edited by their owner at `PATCH /v1/me`, because nothing verifies an address and an administrator able to rewrite one could move another person's sign-in door with no check on either side; an address change is a fresh claim refused as `409 EMAIL_IN_USE` when a live account holds it and released the moment it is replaced, with sessions surviving because a session names the user and never the address; a rename relabels reports because `memberName` is the current name rather than a copy; one `updated` audit row, no notification, no version and last write wins; and a coordinator-facing directory carries `id` and `displayName` without the address (§16.54). **D-086** — the removal act: `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership rather than a `204` because the row survives, idempotent by outcome so a lost response is not retried for ever, `409 LAST_ADMINISTRATOR` when the act would leave no active administrator (the count rather than the actor, including one performed on oneself), and one transaction that ends the membership, every open coordinator grant, every active assignment with D-084's columns and every pending assignment request with D-085's `cancelled` — assignments being the record the earlier effects had left out, which would otherwise have kept a removed person's dates eligible and revived them on a rejoin; sessions stop through D-056's per-request check rather than a write, no notification is written because the recipient can no longer authenticate, and one `revoked` row against the user is the record (§16.53). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
+one meaning across versions (§16.50). **D-091** — the fourth counter: `GET /v1/me/counts` gains `pendingProjectCreationRequests` for an administrator — every `pending` creation request in the organisation, the same predicate as the list it summarises, present only while `projectCreationRequiresApproval` is on and absent when it is off because the list route itself is `403` — computed in the same single statement, adding no index (the table is D-090's one filtered list) and no route, setting, error code, notification type or audit action; a member never sees it, their own outgoing requests remaining uncounted (§16.58). **D-090** — project creation under approval: `projectCreationRequiresApproval` is act-time on `POST /v1/projects` and a submission policy for the request it forces — with the setting on, a member without the administrator role creates a project only by filing `POST /v1/project-creation-requests`, which an administrator approves at `POST /v1/project-creation-requests/{id}/approval` (the project written then, `active`, with the requester granted first coordinator and `granted_by` the approver, two audit rows under one `requestId`) or rejects at `…/{id}/rejection`, answering `200` with the request either way; the five statuses are assignment requests' five, withdrawal is the requester's own act, a membership ending cancels what it leaves pending, and the queue stays decidable after the setting moves; an administrator's own creation is never queued and carries no grant; `projects` gains no state, and no setting, error code or index is added; `project_creation_request` joins D-067's entity types as the ninth and D-068's types become thirteen, `PROJECT_CREATION_APPROVED` and `PROJECT_CREATION_REJECTED` both going to the requester and neither to an administrator (§16.57). **D-089** — leaving and removal: a volunteer ends their own assignment at once at `POST /v1/assignments/{id}/departure`, with no approval mode, no organisation setting and no departure request — §5.4's two-mode requirement is withdrawn rather than built — while removing someone is a separate act at `POST /v1/assignments/{id}/removal`, by an administrator or a coordinator holding an active grant on the project, raising the existing `ASSIGNMENT_ENDED` to the person removed; both write D-084's `ended_at`, `ends_on` and `ended_by`, the first write wins and a second call answers `200` with the row as it stands, a departure writes one `ASSIGNMENT_ENDED` row per coordinator holding an active grant on the project at the instant of the write, with the actor excluded from their own act's notifications and an administrator without a grant not a recipient, while a removal raises the same type to the person removed; no table, column, index, setting, error code or notification type is added (§16.56). **D-088** — a policy change and the work in flight: a setting is either a submission policy, which governs work by the instant the server accepts it, or an act-time permission, read when someone acts — and a change never converts what is already pending: turning assignment approval off does not auto-approve requests, turning it on neither cancels them nor back-fills requests for existing assignments, a pending entry keeps its handling, and a pending membership or access request stays an administrator's decision; the volunteer's escape from a queue nobody needs is to withdraw and join directly, and act-time switches like the coordinator edit switch apply to the next act only; a settings change is one administrator's audited act, effective on acceptance, with `organisation` joining D-067's entity types as the eighth so the row has an entity to name; no policy is copied onto rows, because `approvalStatus`, a request's existence and a membership's `pending` status already record how each entered (§16.55). **D-087** — the profile: two fields, `displayName` and `email`, and only two — §16.37's single `display_name` supersedes §3.4's first/last proposal, which no table ever carried — edited by their owner at `PATCH /v1/me`, because nothing verifies an address and an administrator able to rewrite one could move another person's sign-in door with no check on either side; an address change is a fresh claim refused as `409 EMAIL_IN_USE` when a live account holds it and released the moment it is replaced, with sessions surviving because a session names the user and never the address; a rename relabels reports because `memberName` is the current name rather than a copy; one `updated` audit row, no notification, no version and last write wins; and a coordinator-facing directory carries `id` and `displayName` without the address (§16.54). **D-086** — the removal act: `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership rather than a `204` because the row survives, idempotent by outcome so a lost response is not retried for ever, `409 LAST_ADMINISTRATOR` when the act would leave no active administrator (the count rather than the actor, including one performed on oneself), and one transaction that ends the membership, every open coordinator grant, every active assignment with D-084's columns and every pending assignment request with D-085's `cancelled` — assignments being the record the earlier effects had left out, which would otherwise have kept a removed person's dates eligible and revived them on a rejoin; sessions stop through D-056's per-request check rather than a write, no notification is written because the recipient can no longer authenticate, and one `revoked` row against the user is the record (§16.53). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
 section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until decided. The **D-032** row above is now answered: see D-041. This register should be reconciled with §§15–16 when the document is next consolidated. **Amended 28 November 2026 (D-078, §16.45):** D-004 is superseded — there is no self-registration — **and amended again 28 November 2026 (D-079, §16.46):** it exists in one shape, behind a join ticket, creating a pending membership and a session that reaches nothing — and D-005's credential is settled as an administrator-issued enrolment grant, so both rows read as history.
 
 ## 13. Outstanding decisions and recommended order
@@ -2473,7 +2473,7 @@ Resolved so far: §15.12 item 3 (approval-setting changes, §16.12), item 7 (liv
 Retrieval is specified end to end: live pages (§16.1), a total order (§16.3), an opaque cursor (§16.2), one response body (§16.5). The project lifecycle is closed out: authority (§16.6), effects (§16.9), restore (§16.10). Remaining, in the order they will be taken:
 
 1. ~~**Import/export mechanism**~~ (§16.7, D-036) — **Resolved 28 November 2026.** Export by §16.41 (D-074) and import by §16.42 (D-075). §16.7's six questions are answered in place, B20 is closed, and the import file's requirements are written there in the language of whoever prepares the spreadsheet.
-2. ~~**Counting for UI elements**~~ — **Resolved 28 November 2026 (§16.43, D-076).** One caller-scoped `GET /v1/me/counts` returns three integers — unread notifications, approvals awaiting the caller, and assignment requests awaiting the caller — computed at read time from the same predicates as the lists they summarise, on existing indexes or on §16.36 rule 11's accepted scan, with no new index and no count anywhere else. The coordinator's badge is one number across all their projects. Every item in this list is now resolved.
+2. ~~**Counting for UI elements**~~ — **Resolved 28 November 2026 (§16.43, D-076).** One caller-scoped `GET /v1/me/counts` returns three integers — unread notifications, approvals awaiting the caller, and assignment requests awaiting the caller — computed at read time from the same predicates as the lists they summarise, on existing indexes or on §16.36 rule 11's accepted scan, with no new index and no count anywhere else. The coordinator's badge is one number across all their projects. Every item in this list is now resolved. **Amended 30 November 2026 (§16.58, D-091):** the route returns a fourth integer to an administrator while `projectCreationRequiresApproval` is on — `pendingProjectCreationRequests` — so the figure is four for an administrator and two or three for everyone else, counted the same way.
 3. ~~**Anonymisation, revisited**~~ — **Resolved 28 November 2026 (§16.38, D-071).** D-052's trade was taken up on its own terms: erasure stays as one administrator act that pseudonymises the user row, the replacement name is "Former member", the address is one sentinel, the mailbox is emptied under the erasure's single row, and what erasure cannot protect is written down instead of promised away.
 4. ~~**Retention policy**~~ — **Resolved 28 November 2026 (§16.39, D-072).** The record and the audit trail are never deleted; a session goes 30 days after it ends; a notification goes a month after it is read or at the organisation's mailbox window, never beyond 24 months; and the organisation sets that window and the window for resolved assignment requests, nothing else. §16.38's legal gap is answered for the record by deciding that it has no period, and remains open for the jurisdiction and the basis.
 5. ~~**The retention sweep**~~ — **Resolved 28 November 2026 (§16.40, D-073).** An in-process run at boot and daily at 03:00 in the organisation's time zone, one runner at a time under its own advisory lock, 500 rows a transaction and 10,000 a class a run, failures logged rather than fatal, one log line per run and no API surface. Two indexes on `notifications` are the only schema it adds.
@@ -7649,6 +7649,9 @@ one whose emptiness is the normal state — a live instance usually holds none.
 the table — the request an approval turns into a project — and `notifications`
 now counts D-068's thirteen types and `audit_log` D-067's nine entity types with
 it. No index moves: the table is read by one filtered list.
+**Amended 30 November 2026 (§16.58, D-091):** that same filtered list is what the
+fourth counter of `GET /v1/me/counts` counts, so the count adds no index either
+and the inventory stays at eight.
 
 `instance_state` (§16.36) keeps the single-row check D-069 gave it and needs
 nothing further: its three columns are the schema version, the change counter
@@ -9010,6 +9013,7 @@ all their projects; and no list, resource or mutation gains a count.**
    | `unreadNotifications` | the caller's own unread mailbox rows | `GET /v1/notifications?unreadOnly=true` (§16.35) |
    | `pendingApprovals` | pending entries in the caller's approval scope | `GET /v1/time-entries?approvalStatus=pending` (§16.21, §16.25) |
    | `pendingAssignmentRequests` | pending requests awaiting the caller's decision | the coordinator's request queue (§16.21) |
+   | `pendingProjectCreationRequests` | pending project-creation requests awaiting the caller's decision — administrators only, and only while `projectCreationRequiresApproval` is on (§16.58, D-091) | `GET /v1/project-creation-requests?status=pending` (§16.57) |
 
    Each is defined by the **same predicate as its list**, not by a separate
    definition; a badge that counts one thing above a list that shows another is
@@ -9018,6 +9022,12 @@ all their projects; and no list, resource or mutation gains a count.**
    which a coordinator then filters by project if they want to. There are no
    per-project counts in the MVP: a second surface would need a second
    authorization rule, and its numbers would have to agree with this one.
+
+   **Amended 30 November 2026 (§16.58, D-091):** a fourth row —
+   `pendingProjectCreationRequests`, the queue §16.57 created — so an
+   administrator's badge set is the project-creation queue as well. It is
+   present only for an administrator and only while the setting is on, and the
+   restriction on per-project counts is unchanged.
 
 3. **A flat body, `computedAt`, and absence rather than zero.**
 
@@ -9050,12 +9060,24 @@ Authorization: Bearer eyJhbGciOi…
    `GET /v1/projects/{id}/archival-impact` (§16.22 rule 7) and says when the
    figures were true.
 
+   **Amended 30 November 2026 (§16.58, D-091):** an administrator's body carries
+   a fourth key, `pendingProjectCreationRequests`, and for that one key absence
+   has a second cause as well as a role: the setting is off, so the list it
+   summarises answers `403` and there is no queue to open. The branch a client
+   makes is unchanged — present, draw the screen and its badge; absent, do not —
+   so no client has to read the setting to interpret the body.
+
 4. **One statement, one snapshot, nothing stored.** The three counts are three
    scalar subqueries in a single SQL statement, so they are all as of one
    instant without a transaction wrapper or a `REPEATABLE READ` the route does
    not need. Nothing is cached, rolled up or written: no counter table, no
    `changeSeq` entry, no audit row, no notification, no `ETag`. A read that
    produces an integer has nothing to invalidate.
+
+   **Amended 30 November 2026 (§16.58, D-091):** a fourth scalar subquery joins
+   them for an administrator — `pendingProjectCreationRequests` — so the
+   statement is four subqueries for that caller and three for everyone else, and
+   still one statement and one instant.
 
 5. **No new index — stated plainly, because this is the rule the record left
    open.** All three counters run on indexes that already exist, or on the scan
@@ -9077,9 +9099,19 @@ Authorization: Bearer eyJhbGciOi…
      `assignment_requests (volunteer_id, project_id)` partial unique index is
      per person, not per coordinator, so it does not serve this count; the
      count scans the pending rows and filters by project, as the queue does.
+   - `pendingProjectCreationRequests` (§16.58, D-091) filters
+     `project_creation_requests` on `status = 'pending'`. D-090 left that table
+     unindexed on purpose, because "the table is read by one filtered list"
+     (§16.37), and this count reads that same list — the smallest scan in the
+     route, over a table that gains a row only when somebody asks for a
+     project.
 
    **Therefore the performance inventory stays at seven** (§16.37 rule 10's
-   list, as amended by §16.40) and this decision creates no index. If the
+   list, as amended by §16.40) and this decision creates no index.
+   **Amended 30 November 2026 (§16.58, D-091):** the inventory is **eight**, not
+   seven — §16.51 (D-084) added
+   `volunteer_assignments (volunteer_id, project_id, starts_on)` — and the fourth
+   counter adds none either. If the
    pending sets ever grow past rule 11's measurement, the candidate indexes are
    a partial `time_entries` on the pending rows and a partial
    `assignment_requests` on the pending rows, ordered for the queues — but they
@@ -9100,6 +9132,12 @@ Authorization: Bearer eyJhbGciOi…
    report's `entryCount` (§16.33) is untouched. A fourth key, a per-project
    count, or a count on a resource is a contract change recorded in §16, not a
    field a screen adds.
+
+   **Amended 30 November 2026 (§16.58, D-091):** the fourth counter is decided
+   in the way this rule required — `pendingProjectCreationRequests`, an
+   administrator's project-creation queue while `projectCreationRequiresApproval`
+   is on, with no per-project count and no count on a resource. A fifth key is
+   now the reservation this rule carries.
 
 **Considered and rejected.**
 
@@ -9129,6 +9167,8 @@ Authorization: Bearer eyJhbGciOi…
   and one more on a bad one.
 - **A volunteer cannot see how many of their requests are pending.** They know
   what they asked for; the badge counts what someone else must act on.
+- **A fourth key whose absence has two causes.** Not an administrator, or the
+  setting off, look the same in the body (§16.58, D-091).
 
 **Left open.** Whether per-project counts ever appear (a second surface, and
 its numbers would have to agree with this one); whether the two queue
@@ -9140,6 +9180,11 @@ hours figures, which are counts of something other than a caller's queue; and
 whether push ever moves a badge without a fetch (D-068 rejected push for the
 MVP).
 
+**Amended 30 November 2026 (§16.58, D-091):** a fourth key exists, but it is the
+administrator's project-creation queue, not the caller's outgoing requests; that
+question remains open, and pending memberships join it as the next queue with
+the same argument.
+
 **Resolves and amends.** It resolves the counting item at the head of §16 — the
 last one open there — and the deferral each of three sections was carrying:
 §16.5's deliberately-absent paragraph ("deferred rather than rejected"),
@@ -9148,7 +9193,10 @@ endpoints", and §16.35's note that the counting endpoint was still deferred. It
 leaves §16.36 rule 11's index reasoning intact and records that these counters
 run on the scan it accepts; it does not touch D-040, D-054, D-055 or §16.22,
 and it adds no index — the inventory stays at seven. It also amends the §12
-register.
+register. **Amended 30 November 2026 (§16.58, D-091):** the fourth counter this
+section reserved is spent — `pendingProjectCreationRequests`, an administrator's
+project-creation queue while the setting is on — and the inventory it left at
+seven is eight since §16.51 (D-084); the fourth count adds no index either.
 
 ------------------------------------------------------------------------
 
@@ -11790,7 +11838,11 @@ state.**
 
 - A volunteer's project waits on an administrator's attention with no badge
   counting it: `GET /v1/me/counts` returns three integers (D-076) and a fourth
-  counter is a decision of its own.
+  counter is a decision of its own. **Amended 30 November 2026 (§16.58,
+  D-091):** the administrator's queue now has a badge —
+  `pendingProjectCreationRequests`, present while the setting is on — so the
+  wait is no longer uncounted where it can be acted on; the requester's own wait
+  still has no number.
 - The grant's `granted_by` is the approving administrator, not the requester, so
   "who made this person a coordinator?" answers with the person who said yes,
   while the request row carries who asked.
@@ -11802,8 +11854,11 @@ state.**
 - §4.1 loses its pending-project paragraph. The requirement it recorded is kept
   and moved onto an object that can hold it.
 
-**Left open:** whether the pending queue earns a count in `GET /v1/me/counts` —
-a fourth counter, which D-076 reserved as a decision of its own; whether a
+**Left open:** ~~whether the pending queue earns a count in `GET /v1/me/counts` —
+a fourth counter, which D-076 reserved as a decision of its own~~ — **resolved
+30 November 2026 (§16.58, D-091):** the administrator's queue is counted as
+`pendingProjectCreationRequests` while the setting is on and the key is absent
+when it is off; whether a
 creation request may name its first activities, which today it cannot, because a
 project has a name and activities are added once it exists; and nothing else
 contract-shaped.
@@ -11818,6 +11873,186 @@ adds two types to §16.35 rule 3's vocabulary, so D-068's count moves from eleve
 to thirteen, and one member to the notification read shape; adds a table to
 §16.37 and no index to §16.36; and records itself in the §12 register. It adds no
 setting, no status beyond the five, and no error code — §16.34's twenty actions and §16.36's inventory stand.
+
+------------------------------------------------------------------------
+
+## 16.58 The queue nobody announces earns a badge: a fourth counter, administrator-only
+
+**Confirmed decision (D-091) — 30 November 2026.**
+
+§16.43 closed the counting work with three integers and reserved the next one
+for a decision of its own: "a fourth key, a per-project count, or a count on a
+resource is a contract change recorded in §16, not a field a screen adds."
+§16.57 then created a queue whose only surface is a list. D-090 rule 8 refused
+to notify administrators when a request arrives — "every administrator" is not a
+roster the vocabulary names, and the mailbox is a list of things done to you —
+and its accepted consequences said the rest out loud: *"A volunteer's project
+waits on an administrator's attention with no badge counting it."*
+
+**The case this protects.** An administrator opens the app on a Monday and the
+notifications list is empty, by design: nothing announced the request a colleague
+filed on Friday. No tab is badged for it, because no count of it exists. The only
+way to learn that somebody is waiting for a signature is to remember that
+`GET /v1/project-creation-requests?status=pending` exists and to open it — a
+screen with no entry point, over a route younger than any habit the administrator
+has yet formed. §16.43 built the instrument for exactly this case: one number
+over a list the caller might not have opened. This is the queue that most needs
+it, and the one D-090 promised it to.
+
+**Decision in one line: `GET /v1/me/counts` gains a fourth key,
+`pendingProjectCreationRequests`, present only for an administrator and only
+while `projectCreationRequiresApproval` is on, counting every pending request in
+the organisation — the same predicate as the list it summarises — in the same
+single statement, adding no index.**
+
+**The rules.**
+
+1. **The key, and whose queue it is.** `pendingProjectCreationRequests` is an
+   integer in an administrator's body and in nobody else's. Its predicate is
+   `status = 'pending'` over the organisation's `project_creation_requests`,
+   which is exactly what `GET /v1/project-creation-requests?status=pending`
+   returns to that caller (§16.57 rule 3): an administrator sees every request,
+   so the count and the list above it are the same set by construction. It is
+   **not** the requester's own outgoing count — D-076's accepted cost ("they
+   know what they asked for") stands, and that is the other question D-076 left
+   open, not this one.
+
+2. **Presence means the queue exists, and the setting is part of whether it
+   exists.** §16.43 rule 3 reads an absent key as "there is no such queue for
+   you". This key needs one more cause than a role:
+
+   - setting **on** — the key is present for an administrator, `0` included:
+     the queue exists, and this is its size;
+   - setting **off** — the key is **absent** for everyone, administrators
+     included, because the list route itself answers `403 FORBIDDEN` (§16.57
+     rule 1). There is no queue to open, so there is no queue to count.
+
+   A client's branch does not change: a key present means a screen exists and
+   can be badged, absent means it does not. The client that would draw a
+   "Project requests" tab learns the setting from the key's presence and never
+   fetches it to decide. What is new is that this key's absence has two causes —
+   no authority, or no configuration — which is why it is written here rather
+   than left to be inferred.
+
+3. **"Awaiting the caller" is exact, not a scope query.** Every pending row is
+   somebody else's: `POST /v1/project-creation-requests` refuses an
+   administrator as `403 FORBIDDEN` (§16.57 rule 3) because they create
+   directly, so an administrator can never hold a request of their own. The
+   count needs no `requested_by <>` caller clause, no project scope and no join:
+   it is the one queue counter in the route that counts every row of its
+   predicate and means it.
+
+4. **One statement, one snapshot, and a body that grows by one.** The key is a
+   fourth scalar subquery in §16.43 rule 4's single SQL statement, so all four
+   figures are still as of one instant without a transaction wrapper. Nothing is
+   stored: no counter table, no `changeSeq` entry, no audit row, no
+   notification, no `ETag`. An administrator's body carries four keys and a
+   volunteer's two or three:
+
+```json
+{
+  "unreadNotifications": 3,
+  "pendingApprovals": 12,
+  "pendingAssignmentRequests": 2,
+  "pendingProjectCreationRequests": 1,
+  "computedAt": "2026-11-30T09:02:11Z"
+}
+```
+
+5. **No index, and the cheapest of the four.** D-090 left
+   `project_creation_requests` unindexed on purpose — "the table is read by one
+   filtered list" (§16.37) — and this count reads that same list. A
+   `status = 'pending'` filter over a table that gains a row only when somebody
+   asks to create a project, in an organisation that creates projects rarely, is
+   the smallest scan in the route. §16.37's inventory stays at **eight
+   performance indexes and seven uniqueness rules**, and this decision adds
+   neither. The two queue counters run on §16.36 rule 11's accepted scan over
+   the busiest tables; this one does not even need that argument, though the
+   rule that admits an index by measurement is unchanged — if the table ever
+   grows past rule 11's mark, a partial index on the pending rows is a later
+   decision's to admit.
+
+6. **Staleness is the same staleness, and a count still never gates an act.**
+   `computedAt` remains the freshness story, and nothing promises that a request
+   filed a second ago is in the badge. A stale `0` cannot refuse an approval and
+   a stale `1` cannot grant one: approval and rejection validate the request's
+   own status and answer `409 INVALID_TRANSITION` once it has moved (§16.57
+   rule 6).
+
+7. **Nothing else moves.** No count on the request list, on a project or on a
+   resource; no notification type, audit action, entity type, error code,
+   setting, route, table, column or index. The key is a member of an existing
+   body, which is exactly what §16.43 rule 7 asked a fourth counter to be:
+   decided in §16, not added by a screen.
+
+**What a caller sees.** The absence rules compose, so the table is the readable
+form of rules 1–3.
+
+| Caller | Setting | Keys present | `pendingProjectCreationRequests` |
+|---|---|---|---|
+| volunteer | off | `unreadNotifications`, `pendingAssignmentRequests` | absent |
+| volunteer holding two requests | on | `unreadNotifications`, `pendingAssignmentRequests` | absent — their own outgoing requests are not a worklist |
+| administrator, nothing pending | on | all four | `0` |
+| administrator, three pending | on | all four | `3` |
+| administrator with one pending and no approval scope | on | `unreadNotifications`, `pendingProjectCreationRequests` | `1` |
+| administrator | off | `unreadNotifications`, `pendingApprovals` | absent, though the pending rows still exist |
+| administrator across a settings change | off | as above | the key disappears and the list route answers `403`; the rows are untouched and decidable again if the setting returns (D-088 rule 3) |
+| the requester, after an approval | on | their own two or three | absent — the answer arrives as a notification, not a badge |
+
+**Considered and rejected.**
+
+| Option | What it buys | What it costs |
+|---|---|---|
+| **A fourth key, administrator-only, absent while the setting is off (recommended)** | The one queue whose only surface is a list gains a number on the screen the app already polls; the cheapest count in the route adds no index; presence follows §16.43 rule 3 unchanged, with the setting off as the same "no such queue" | Present or absent now depends on a setting as well as a role — a first for this route — and an administrator's poll pays a fourth subquery |
+| The same key present with the setting off, counting `0` | Presence stays a pure role test, so nothing has two causes | A number that can never move over a list route answering `403`: a badge for a queue the caller cannot open, which is what absence exists to prevent |
+| One caller-scoped key for everyone — an administrator sees all pending, a member sees their own | One key, one predicate, mirroring the list's own scope exactly | It counts something other than "someone must act on this", so a volunteer's `1` is a status line rather than a badge; and it answers D-076's other reserved question by accident |
+| Two keys, one for each audience | Each side gets what it wants | Two keys and two predicates kept in step with one list, and the route stops being a fixed small set of integers |
+| Fold it into `pendingApprovals` | No new key | Entries and requests in one number, and `pendingApprovals` stops equalling the approval queue it summarises — the failure §16.43 rule 2 exists to prevent |
+| Leave it uncounted, as D-090 accepted | Nothing to change | The queue stays unannounced *and* unbadged: an administrator who knows the setting is on still has no way to be told a request exists, which is the cost D-090 named rather than a design goal |
+
+**Accepted consequences.**
+
+- **Presence has two causes.** This key's absence can mean "not an administrator"
+  or "the setting is off", so a client or an engineer debugging an empty body
+  must know which — the presence still answers the rendering question, so the
+  screen's branch stays one line.
+- **A fourth aggregate on an administrator's poll.** The cheapest of the four,
+  but it is a fourth: a poller pays four subqueries where §16.43's route paid
+  three.
+- **The requester is still uncounted.** A volunteer cannot see that their own
+  request is still waiting; the notification on the decision is the only signal,
+  and the wait itself has no number. That is D-076's accepted cost, kept.
+- **A badge can outlive its queue.** An administrator who leaves the app open
+  across a settings change polls a key that has gone; the next poll returns a
+  body without it, and nothing reconciles the two.
+- **One more shape to document.** The route's body is now two shapes by role,
+  four keys at the widest, and every screen that reads it reads a body whose
+  size depends on who is asking.
+
+**Left open:** whether the requester's own pending creation requests ever earn a
+key — the other counter D-076 reserved, still undecided and deliberately not this
+one; whether **pending memberships** follow the same argument, since a membership
+waiting on an administrator is the other queue nobody announces and is found on
+the users list rather than counted (§16.46) — a fifth counter, and by §16.43
+rule 7 a decision of its own; whether per-project counts ever appear; whether
+push ever moves a badge without a fetch (D-068 rejected push for the MVP); and
+nothing else contract-shaped.
+
+**Resolves and amends.** It spends the fourth counter §16.43 rule 7 reserved and
+answers the first item of that section's left-open list, so the queue D-090
+created is findable without a notification and without an administrator
+remembering a route. It amends §16.43 rule 2 (a fourth row in the counter
+table), rule 3 (the presence condition and a body with four keys), rule 4 (the
+subqueries are four for an administrator), rule 5 (a fourth bullet, and the
+inventory's count corrected to eight, where §16.51, D-084 had already added the
+eighth), rule 7 (the reservation spent), its considered-and-rejected list and
+accepted costs, and its "Resolves and amends" paragraph; amends §16.57's
+accepted consequences and its left-open item; appends a sentence to §16.37's
+D-090 amendment note, because the count reads that same filtered list; amends
+§15.12 item 2's resolution note; and records itself in the §12 register. It adds
+no route, setting, table, column, index, error code, audit action, entity type or
+notification type — §16.36's inventory, §16.34's nine and §16.35's thirteen are
+untouched.
 
 ------------------------------------------------------------------------
 # 17. Decision backlog: gaps not yet raised
