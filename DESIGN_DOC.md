@@ -1336,8 +1336,9 @@ section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until
 
 ## 13. Outstanding decisions and recommended order
 
-The following items remain unresolved. They should be handled one at a
-time rather than filled in by assumption.
+The following items were the outstanding ones, listed in the order they were
+taken. Every one is now settled except item 18, which is the drafting work
+itself; the list is kept as the record of that order and of each answer.
 
 ### Priority 1 --- Finish project lifecycle and authority
 
@@ -1458,7 +1459,7 @@ gone.
 
 # 15. Supplementary Decision Record — Updates Since 25 October 2026
 
-**Update date:** 28 October 2026  
+**Update date:** 28 October 2026; annotated through 29 November 2026  
 **Purpose:** Record decisions, accepted recommendations, deferred features, and unresolved questions from subsequent design discussions. This section supplements the existing design decision record; it does not replace earlier sections.
 
 ## 15.1 Status conventions
@@ -2062,13 +2063,23 @@ The exact physical data model was open here and is settled: §16.36 (D-069) fixe
 
 ## 15.12 Outstanding decisions after this update
 
-The following items remain unresolved. They should be addressed before or during API contract design, according to their importance.
+The following items are the questions this design stage carried. Each states its
+own status, and a struck item names the decision that closed it; no item below
+gates the contract any longer.
 
-**Flags (28 November 2026):** every still-open item below now carries the flag §17 defines — *Contract*, *Feature*, *Launch* or *Implementation* — so this list states what blocks drafting rather than leaving it to be inferred from the prose. A numbered item with no flag is settled, and says by which decision.
+**Flags (28 November 2026):** every still-open item below carries the flag §17
+defines — *Contract*, *Feature*, *Launch* or *Implementation* — so this list
+states what blocks drafting rather than leaving it to be inferred from the prose.
+A numbered item with no flag is settled, and says by which decision.
 
-**What that means for drafting (29 November 2026).** The items flagged **Contract** below are the gates: the API contract cannot be written consistently without them, because each fixes a field, a type, an enum or a policy the request and response shapes depend on. ~~Only item 24 remained~~ — **resolved 29 November 2026 (§16.55, D-088)**, so no Contract gap now stands in front of drafting. Item 29 also carries the flag, and it is the drafting work itself rather than a gap.
-
-**Re-checked against D-077–D-082 (29 November 2026).** That re-check removed no item: those six decisions close none of the six outright; where they touch one, they narrow it rather than answer it. Item 16 carries only the departure rule for pending assignment requests, its entry half having been fixed by D-065; item 18 only the act of removing an active membership, its effects and the restoration question both being settled; item 23 only the profile field set and how an address changes, verification being answered by the absence of any delivery channel. Items 17 and 24 are untouched by D-077–D-082 and stand as written. **Since that re-check (29 November 2026):** six items have left the gate list — D-083 (§16.50) decides item 31's Contract half, so the gates fell to five; D-084 (§16.51) decides item 17, so they are four; D-085 (§16.52) decides item 16, so they are three; D-086 (§16.53) decides item 18, so they are two; D-087 (§16.54) decides item 23, so one remained; and D-088 (§16.55) decides item 24, so none does. Item 31 stays open only for its `Launch` half, which does not gate drafting; items 16, 17, 18, 23 and 24 are settled whole.
+**No Contract gate remains (29 November 2026).** The Contract items were the
+gates: each fixed a field, a type, an enum or a policy the request and response
+shapes depend on. All are now settled — item 31's Contract half by D-083
+(§16.50), item 17 by D-084 (§16.51), item 16 by D-085 (§16.52), item 18 by D-086
+(§16.53), item 23 by D-087 (§16.54), item 24 by D-088 (§16.55) — so items 16, 17,
+18, 23 and 24 are closed whole, and item 31 stays open only for its `Launch`
+half, which does not gate drafting. Item 29 carries the flag because it is the
+drafting work itself rather than a gap in front of it.
 
 ### Priority 1 — Time-entry lifecycle and approval
 
@@ -2169,26 +2180,31 @@ The contract should explicitly identify which behaviors are finalized, which are
 
 # 16. Supplementary Decision Record — Updates Since 28 October 2026
 
-**Update date:** 15 November 2026  
+**Update date:** 15 November 2026; decisions D-035–D-091 recorded through 30 November 2026  
 **Purpose:** Record decisions taken after §15, and register follow-up decisions that were explicitly deferred. Decision IDs continue from the §12 register; decisions recorded in §15 were not assigned IDs and remain unnumbered there.
 
 **Numbering convention (18 November 2026):** the numbered sections here are append-only. A new decision takes the next unused number at the end of §16, so no existing section number, and no reference to one, changes when a decision is recorded. Numbers are never reused: the section numbered 16.8 was the outstanding-decisions list before it became the unnumbered list below, which is why nothing cites that number. That list is the only part of §16 rewritten as decisions land.
 
 ## Outstanding decisions (maintained in place)
 
-Resolved so far: §15.12 item 3 (approval-setting changes, §16.12), item 7 (live results), item 8 (mixed ordering), item 9 (cursor structure, validation, and response fields), item 10 (error envelope), item 11 (archive authority), item 12 (effects of archival), item 13 (restore), item 1 (the entry state machine, §16.25), item 2 (approval on edit,
-§16.26), item 5 (preserved invalid submissions, §16.27), item 6
-(concurrent-edit reconciliation, §16.28) item 21 (overlap and conflict values, §16.29), item 20 (deletion, §16.30), item 30 (change tracking, §16.31) and item 14 (who may edit another volunteer's entry, §16.32). Also resolved outside that sequence: §13 item 5 (explicit submission, §16.11), §15.12 item 4 (approval authority, §16.18), and backlog items B1 (time and duration model, §16.13), B2 (definition of an overlap, §16.14), B4 (mutation identity and concurrency, §16.16), B5 (organisation model, §16.17), B6 (role and permission matrix, §16.18), B7 (retention and erasure, §16.19), B8 (list contract for the other collections, §16.21), B12 (mutation response shapes, §16.22), B13 (request identity and load control, §16.20) B14 (the session model, §16.23), B16 (the backdating window, §16.24) B9 (reporting and totals, §16.33), B11 (the audit trail, §16.34) B10 (notification transport, §16.35) and B15 (schema, migrations and indexes, §16.36); §16.37 (D-070) then closes §15.12 item 28 with the table-by-table constraints, and §16.38 (D-071) takes up the anonymisation review that decision handed over. Backlog item B3 (timer semantics) is deferred rather than resolved: it left the MVP with the server timer (D-048, §16.15), which is why B16, not B3, was the next contract item.
-
-Retrieval is specified end to end: live pages (§16.1), a total order (§16.3), an opaque cursor (§16.2), one response body (§16.5). The project lifecycle is closed out: authority (§16.6), effects (§16.9), restore (§16.10). Remaining, in the order they will be taken:
+**Nothing here is still outstanding (30 November 2026).** Retrieval is specified
+end to end — live pages (§16.1), a total order (§16.3), an opaque cursor (§16.2),
+one response body (§16.5) — and the project lifecycle is closed out: authority
+(§16.6), effects (§16.9), restore (§16.10). The five items this list carried:
 
 1. ~~**Import/export mechanism**~~ (§16.7, D-036) — **Resolved 28 November 2026.** Export by §16.41 (D-074) and import by §16.42 (D-075). §16.7's six questions are answered in place, B20 is closed, and the import file's requirements are written there in the language of whoever prepares the spreadsheet.
-2. ~~**Counting for UI elements**~~ — **Resolved 28 November 2026 (§16.43, D-076).** One caller-scoped `GET /v1/me/counts` returns three integers — unread notifications, approvals awaiting the caller, and assignment requests awaiting the caller — computed at read time from the same predicates as the lists they summarise, on existing indexes or on §16.36 rule 11's accepted scan, with no new index and no count anywhere else. The coordinator's badge is one number across all their projects. Every item in this list is now resolved. **Amended 30 November 2026 (§16.58, D-091):** the route returns a fourth integer to an administrator while `projectCreationRequiresApproval` is on — `pendingProjectCreationRequests` — so the figure is four for an administrator and two or three for everyone else, counted the same way.
+2. ~~**Counting for UI elements**~~ — **Resolved 28 November 2026 (§16.43, D-076).** One caller-scoped `GET /v1/me/counts` returns three integers — unread notifications, approvals awaiting the caller, and assignment requests awaiting the caller — computed at read time from the same predicates as the lists they summarise, on existing indexes or on §16.36 rule 11's accepted scan, with no new index and no count anywhere else. The coordinator's badge is one number across all their projects. **Amended 30 November 2026 (§16.58, D-091):** the route returns a fourth integer to an administrator while `projectCreationRequiresApproval` is on — `pendingProjectCreationRequests` — so the figure is four for an administrator and two or three for everyone else, counted the same way.
 3. ~~**Anonymisation, revisited**~~ — **Resolved 28 November 2026 (§16.38, D-071).** D-052's trade was taken up on its own terms: erasure stays as one administrator act that pseudonymises the user row, the replacement name is "Former member", the address is one sentinel, the mailbox is emptied under the erasure's single row, and what erasure cannot protect is written down instead of promised away.
 4. ~~**Retention policy**~~ — **Resolved 28 November 2026 (§16.39, D-072).** The record and the audit trail are never deleted; a session goes 30 days after it ends; a notification goes a month after it is read or at the organisation's mailbox window, never beyond 24 months; and the organisation sets that window and the window for resolved assignment requests, nothing else. §16.38's legal gap is answered for the record by deciding that it has no period, and remains open for the jurisdiction and the basis.
 5. ~~**The retention sweep**~~ — **Resolved 28 November 2026 (§16.40, D-073).** An in-process run at boot and daily at 03:00 in the organisation's time zone, one runner at a time under its own advisory lock, 500 rows a transaction and 10,000 a class a run, failures logged rather than fatal, one log line per run and no API surface. Two indexes on `notifications` are the only schema it adds.
 
-All other items in §15.12 remain unchanged and unresolved, except the ones a §16 decision has since closed: item 25's notification retention and its cleanup (§16.39, §16.40), item 27's first-administrator bootstrap (§16.44), item 28's table-by-table schema (§16.37) and item 31's compatibility half (§16.50). Gaps that never appeared in §§13–15.12 at all are tracked separately as a decision backlog in §17 (B1–B20), which also flags which of them block the API contract. That backlog is now the active sequence, with B3 deferred by scope (D-048, §16.15) and every contract-blocking item settled: B1 (§16.13), B2 (§16.14), B4–B7 (§16.16–§16.19), B8 (§16.21), B12 (§16.22), B13 (§16.20), B14 (§16.23) and B16 (§16.24) — and B20, the import, added and resolved on 28 November 2026 by D-075 (§16.42), so nothing in that backlog blocks drafting. The entry-lifecycle questions not queued above are closed: the state machine (item 1, §16.25), material change (item 2, §16.26), preserved invalid submissions (item 5, §16.27), concurrent-edit reconciliation (item 6, §16.28), conflict values (item 21, §16.29), deletion (item 20, §16.30) item 14's edit authority (§16.32) and change tracking (item 30, §16.31) are settled, and the audit trail is settled as well (§16.34). §16.36 (D-069) then closes the backlog: B15's schema, migrations and indexes are decided, so every item B1–B19 is either settled or deferred by scope, and §16.37 (D-070) closes §15.12 item 28's table-by-table constraints, so the schema has no undecided table, and §16.38 (D-071) closes the anonymisation review; §16.39 (D-072) then sets the retention periods and §16.40 (D-073) the sweep that enforces them. §16.41 (D-074) then decides the report export — one read serialised as grouped JSON or detail CSV, administrator-only, synchronous and capped, and one audit row per file — and puts the import back into the MVP's scope, required and undecided; §16.42 (D-075) then decides it, and the backlog's last item closes; §16.43 (D-076) then settles the counting the head of §16 had deferred, closing that list as well.
+**Where the rest is recorded.** The items this list never carried — those
+inherited from §15.12 and §13, and the backlog B1–B20 in §17 — are tracked there
+rather than repeated here: §15.12's preamble records that no Contract gate
+remains, and §17 gives every backlog row its disposition. Only B3 is deferred
+rather than decided, because the server timer it describes left the MVP (D-048,
+§16.15). This list is rewritten in place if a new item appears, which is why
+§16's numbering skips 16.8.
 
 ## 16.1 Retrieval consistency: live results
 

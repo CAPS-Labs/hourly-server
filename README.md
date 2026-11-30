@@ -17,7 +17,7 @@ reviews them according to the organisation's policy.
 ## Status: design phase
 
 There is no application code yet — no `src/` directory, no routes, no database
-schema in the repo. `DESIGN_DOC.md` (≈12,100 lines) is the project's only source of
+schema in the repo. `DESIGN_DOC.md` (≈11,800 lines) is the project's only source of
 truth: a living decision record, not a finished API specification. It holds
 decisions D-001–D-091, the outstanding-decisions list maintained at the head of
 §16, and a backlog of gaps never yet raised as B1–B20 in §17.
