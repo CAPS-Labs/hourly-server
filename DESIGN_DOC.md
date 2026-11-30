@@ -1,4 +1,4 @@
-# Hourly - Volunteer Time-Tracking API
+# Hourly — Volunteer Time-Tracking API
 
 ## Design Decision Record and Structural Specification
 
@@ -6,7 +6,8 @@
 contract\
 **Version:** 0.1\
 **Prepared:** 25 October 2026\
-**Audience:** Project owner and future implementers\
+**Last updated:** 30 November 2026 (D-091)\
+**Audience:** Project owner and contract drafters, then implementers\
 **Scope:** Structural decisions made during API-design discussions,
 accepted recommendations, provisional proposals, and unresolved
 questions.
@@ -44,8 +45,15 @@ Each item is marked using these labels:
     accepted.
 -   **Provisional proposal** --- suggested during discussion but not yet
     accepted or fully specified.
+-   **Under consideration** --- discussed, but not adopted.
 -   **Open question** --- a decision remains to be made.
--   **Deferred** --- intentionally postponed until a later design stage.
+-   **Deferred** --- intentionally postponed until a later design stage;
+    "deferred --- not MVP" means postponed beyond the MVP, not rejected.
+-   **Future enhancement** --- a possible later feature that is not part
+    of the MVP requirements.
+
+This is the only list of these labels. Sections 15 and 16 apply it rather
+than restating it.
 
 A recommendation is not treated as a settled requirement merely because
 it appears in this document. Where a rule has a confirmed default but is
@@ -1337,9 +1345,13 @@ time rather than filled in by assumption.
     projects, or does this require administrator approval?~~ **Resolved
     18 November 2026 --- coordinators within their remit, administrators
     organization-wide, with no approval step (§16.6, D-041).**
-2.  **Coordinator conflict resolution:** Confirm whether coordinators
+2.  ~~**Coordinator conflict resolution:** Confirm whether coordinators
     can resolve conflicts for volunteers assigned to their projects, and
-    define treatment of project-less entries.
+    define treatment of project-less entries.~~ **Duplicate of item 14
+    below, which carries the resolution:** there is no separate resolve act
+    (§16.29, D-062), so resolving is editing or rejecting, which the
+    setting in §16.32 (D-065) governs; project-less entries are the
+    author's or an administrator's (§16.18, D-070).
 3.  ~~**Assignment model:** Decide whether coordinator and volunteer
     assignments use one generalized assignment resource or separate
     concepts.~~ **Resolved 27 November 2026 --- a coordinator is a
@@ -1387,20 +1399,31 @@ time rather than filled in by assumption.
     place of an activity (§16.37, D-070).**
 12. ~~Define overlap warning/review behaviour.~~ **Resolved 22 November
     2026 — definition of an overlap (§16.14, D-047).**
-13. Define what assignment departure does to pending time entries and
-    requests, beyond the already agreed historical-time rule.
+13. ~~Define what assignment departure does to pending time entries and
+    requests, beyond the already agreed historical-time rule.~~
+    **Resolved 29 November 2026 — a departure changes nothing:** a pending
+    entry stays pending and reviewable (§16.32, D-065 rule 13), and a
+    pending request outlives the assignment, ending only with the
+    membership, as `cancelled` (§16.52, D-085).
 14. ~~Define how active assignments are handled during archival, and
     whether archived projects can be restored.~~ **Resolved 18 November
     2026 — assignment effects (§16.9, D-042); restore (§16.10, D-043).**
 
 ### Priority 4 --- API contract and implementation
 
-15. Choose authentication method/provider and whether authentication is
-    managed or self-hosted.
+15. ~~Choose authentication method/provider and whether authentication is
+    managed or self-hosted.~~ **Resolved 28 November 2026 — self-hosted per
+    instance (§16.17, D-050), and there is no password and no provider: an
+    administrator issues a single-use enrolment grant, redeemed at
+    `POST /v1/auth/enrol` (§16.45, D-078).**
 16. ~~Design the first-admin bootstrap process.~~ **Resolved 28 November 2026 — an installation command, not a route (§16.44, D-077).**
-17. Finalize database schema and constraints.
-18. Define endpoint names, HTTP methods, request/response DTOs,
-    validation rules, and error codes.
+17. ~~Finalize database schema and constraints.~~ **Resolved 27 November
+    2026 — PostgreSQL, the stored anchor, the migrations and the index
+    inventory (§16.36, D-069), with the tables and their constraints in
+    §16.37 (D-070).**
+18. **Still open, and not a gap to close first:** this is the drafting work
+    itself — endpoint paths, HTTP methods, request/response DTOs,
+    validation rules and error codes. It is carried as §15.12 item 29.
 19. ~~Design offline sync operations, cursor/change tracking, retry/idempotency handling, and conflict responses.~~ **Resolved 25 November 2026 — retry and idempotency are the entry id and `version` (§16.16, D-049), conflict responses are `409 VERSION_MISMATCH` with `changedFields` (§16.28, D-061), and change tracking is a per-organisation `changeSeq` with a pull feed of the caller's own entries (§16.31, D-064).**
 20. ~~Define API versioning, pagination, security controls, deployment, backups, and monitoring.~~ **Versioning resolved 29 November 2026 (§16.50, D-083)** — inside `/v1` the contract changes additively only, a breaking change is a new major path served beside it, and `/v1` is retired no earlier than 12 months after the app release that speaks its successor, answering `410 API_VERSION_RETIRED` afterwards; **pagination was settled earlier** (§16.2, §16.3, §16.5; D-037, D-038, D-040). **The item stays open for the rest: security controls, deployment, backups and monitoring.**
 
@@ -1750,14 +1773,11 @@ The following principles apply to the decisions above:
 
 ## 15.1 Status conventions
 
-The following distinctions apply throughout this section:
-
-- **Confirmed decision:** The user explicitly selected or confirmed the behavior.
-- **Accepted recommendation:** The user accepted a proposed design recommendation.
-- **Deferred — not MVP:** The feature or decision is postponed; this does not necessarily mean it has been rejected permanently.
-- **Under consideration:** A recommendation has been discussed but has not been adopted.
-- **Open question:** The behavior remains undecided and must not be implemented as though it were settled.
-- **Future enhancement:** A potential later feature that is not part of the MVP requirements.
+The labels are §1.1's, applied unchanged: **confirmed decision**, **accepted
+recommendation**, **provisional proposal**, **under consideration**, **open
+question**, **deferred** (including "deferred — not MVP") and **future
+enhancement**. None of them changes meaning in this section, and no item is to
+be implemented as though it were settled unless it carries the first or second.
 
 Where this section adds detail to an existing decision, the more specific rule should be read alongside the original decision rather than as an independent replacement.
 
