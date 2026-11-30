@@ -1452,10 +1452,10 @@ history, departure and historical time, in-app notifications, and the
 organisation settings it introduced. Every rule it stated survives in §15.3 with
 the decision that now governs it: §15.3.1–§15.3.3 for the coordinator model,
 §15.3.4–§15.3.5 for assignments and requests, §15.3.6–§15.3.7 for history and
-departure, §15.3.8 for notifications. What it deferred to a later stage is
-settled in §16 — archiving in §16.6–§16.10, the data model in §16.36–§16.37,
-notifications in §16.35 and retention in §16.39. Only the duplicate wording is
-gone.
+departure, §15.3.8 for notifications, and §15.3.9 for the settings it introduced.
+What it deferred to a later stage is settled in §16 — archiving in §16.6–§16.10,
+the data model in §16.36–§16.37, notifications in §16.35 and retention in §16.39.
+Only the duplicate wording is gone.
 
 # 15. Supplementary Decision Record — Updates Since 25 October 2026
 
@@ -1519,11 +1519,13 @@ This section records additional decisions about assignment management, request h
 - A project may have multiple coordinators.
 - The MVP does not require a designated lead coordinator.
 - An active project may temporarily have no coordinator.
-- The interface should warn when an active project has no coordinator. The precise warning and confirmation interaction belongs to UI design.
+- The interface should warn when an active project has no coordinator — an advisory warning, not a restriction on project activity — and the project and assignment data must let the client tell whether an active project has any coordinators. The precise warning and confirmation interaction belongs to UI design.
 - Removing the last coordinator from an active project requires confirmation. If confirmed, the project remains active without a coordinator.
 - A coordinator may remove themselves, subject to the same last-coordinator confirmation requirement.
 
 **Archival authority resolved 18 November 2026 (§16.6, D-041):** a coordinator assigned to a project may archive that project or an activity within it, and an organization administrator may archive any project or activity in the organization. The same permission governs restore, whose mechanics are fixed in §16.10 (D-043).
+
+**Left open:** how the server validates the last-coordinator confirmation — whether it counts the project's active grants, takes a flag, or refuses and names the state — is not recorded, and no error code is registered for it. The confirmation is required; only its mechanism is unset.
 
 ### 15.3.2 Organization administrator authority
 
@@ -1545,6 +1547,8 @@ An organization-level setting controls whether already-assigned coordinators may
 - Organization administrators retain their organization-wide assignment-management authority.
 - Coordinators cannot assign themselves to projects.
 - No coordinator self-assignment request workflow is required for the MVP; authorized administrators or coordinators manage coordinator assignments.
+- The setting governs coordinator grants only: the volunteer self-assignment setting in §15.3.4 does not apply to them.
+- It confers no organization-wide authority. It lets an already-assigned coordinator repeat, on that project, an act an administrator may perform anywhere.
 
 ### 15.3.4 Direct volunteer assignment changes
 
@@ -1574,6 +1578,8 @@ An organization-level setting controls whether already-assigned coordinators may
 - Withdrawal preserves the request's history. A withdrawn request may be followed by a new request.
 - Approved or rejected requests cannot subsequently be withdrawn.
 
+**Amended 29 November 2026 (§16.52, D-085):** those three outcomes are not the whole list. A pending request also ends — as `cancelled` — when the project is archived (§16.9, D-042) or when the volunteer's membership ends (§16.38, D-052 rule 1), each written by that act in its own transaction and attributed to the person who performed it. There is still no expiry, and a request's presence is still not a decision by the volunteer. §15.3.4's shorter list is read with this one.
+
 ### 15.3.6 Assignment history
 
 **Confirmed decisions:**
@@ -1585,7 +1591,7 @@ Assignment records are retained after an assignment ends. Records should preserv
 - The assignment's kind, which in the MVP is one kind: a volunteer assigned to a project. Coordination is a `project_coordinators` grant, not an assignment type (§16.18, D-051; corrected in §16.37, D-070).
 - The start time.
 - The end time, if applicable.
-- The current assignment status.
+- The assignment's state, which the record derives rather than stores: `volunteer_assignments` has no status column, the interval is the state, and eligibility is the covering row (§16.51 rule 6, D-084; the columns are §16.37's).
 
 Reassignment after an earlier assignment has ended creates a new assignment record rather than reactivating the old record.
 
@@ -1624,6 +1630,25 @@ The existing rules for work performed before a volunteer leaves a project remain
 - Notification retention policy.
 - Whether administrators may manage other users' notifications.
 - Exact notification event names, payloads, and delivery guarantees.
+
+### 15.3.9 Settings introduced or clarified here
+
+Every setting this section depends on, with the decision that now governs it.
+Two are columns named in §16.37's `organisation` row,
+`coordinators_may_edit_or_delete_entries` and
+`project_creation_requires_approval`; the others are recorded as settings, and
+naming their columns belongs to the contract.
+
+| Setting | What it decides | Status |
+|---|---|---|
+| Whether already-assigned coordinators may add or remove coordinators | Whether a coordinator may repeat a grant change on their own project; never an administrator's authority | Recorded here; default on (§15.3.3) |
+| Whether volunteer self-assignment requires approval | Whether a join is immediate or waits as a pending request; never a coordinator grant | A submission policy (§16.55, D-088) |
+| Whether volunteers may leave a project without coordinator approval | Nothing: the two-mode departure it chose between is withdrawn | Withdrawn 29 November 2026 — leaving is immediate, with no setting (§5.4; §16.56, D-089) |
+| Whether coordinators may resolve time-entry conflicts | Not a setting of its own: resolving is editing or rejecting, and `coordinators_may_edit_or_delete_entries` decides who may | §16.29 (D-062), §16.32 (D-065); default off (§16.37) |
+| Whether coordinators hear about approval-free joins and leaves | Whether a direct self-service change is announced to coordinators | Permitted, not mandatory (§15.3.8) |
+| Notification retention — the mailbox window | How long any notification survives: 1–24 months, default 12 | §16.39 (D-072) |
+| Retention of resolved assignment requests | 6 months to never, default never | §16.39 (D-072) |
+| Whether creating a project needs approval | Whether a member files a creation request instead of writing the project | §16.57 (D-090); default off |
 
 ---
 
