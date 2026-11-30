@@ -17,9 +17,9 @@ reviews them according to the organisation's policy.
 ## Status: design phase
 
 There is no application code yet — no `src/` directory, no routes, no database
-schema in the repo. `DESIGN_DOC.md` (≈11,500 lines) is the project's only source of
+schema in the repo. `DESIGN_DOC.md` (≈11,700 lines) is the project's only source of
 truth: a living decision record, not a finished API specification. It holds
-decisions D-001–D-089, the outstanding-decisions list maintained at the head of
+decisions D-001–D-090, the outstanding-decisions list maintained at the head of
 §16, and a backlog of gaps never yet raised as B1–B20 in §17.
 
 Read the design doc before writing any code. Most of what follows is a summary of
@@ -73,6 +73,12 @@ is authoritative.
   entry may use the whole boundary date (D-084). A volunteer leaves at once by their
   own act, with no approval mode, and the project's active coordinators are told;
   removing someone is a separate act with its own authority (D-089).
+- **Creating a project can need a second signature.** With the organisation's
+  `projectCreationRequiresApproval` on, a volunteer creates a project by filing a
+  request an administrator approves — the project is written on approval,
+  `active`, with the requester as its first coordinator — while an administrator's
+  own creation is never queued and carries no grant. The project table has no
+  `pending` state (D-090).
 - **No server-side timer.** The MVP has no timer resource or route; timing is a
   device-side stopwatch whose output is a pre-filled manual entry (D-048).
 - **An entry** carries a client-generated UUID, an integer `version`, either
@@ -138,8 +144,10 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 - **No Contract gate remains.** The last, policy changes on pending work (24), is settled
   by D-088: the policy at submission governs, a change splits the queue by that instant,
   and nothing pending is auto-approved, rejected or cancelled. Assignment boundaries are
-  D-084, departure's effect on pending requests D-085, the removal act D-086, and the
-  profile — two fields, edited by their owner at `PATCH /v1/me` — D-087.
+  D-084, departure's effect on pending requests D-085, the removal act D-086, the
+  profile — two fields, edited by their owner at `PATCH /v1/me` — D-087, and
+  project-creation approval, whose request table replaces the pending project the
+  record once described, D-090.
 - **Item 31's other half**: the `/v1` compatibility and deprecation policy is decided
   (D-083), but security controls, deployment, backups and monitoring are still open — they
   are flagged `Launch`, so they gate real data rather than the contract.
@@ -148,4 +156,4 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 ---
 
-Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-089. No code has been reviewed against this summary.
+Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-090. No code has been reviewed against this summary.

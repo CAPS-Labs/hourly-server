@@ -1272,7 +1272,7 @@ transaction, carrying the actor, the entity, the action, the `requestId`
 and the fields that moved with their before and after; actors survive
 anonymisation and the erasure is itself a row; read scope mirrors the
 entity's; one filtered `GET /v1/audit-log` ordered `at` then `id`; reads,
-refusals and replays are not audited (§16.34). **D-068** — notifications: in-app only; one row per recipient written in the act's own transaction, with the recipient set resolved at write time and the actor never notified; eleven fixed types and an explicit raises-nothing list; exactly once per act by a uniqueness constraint; unread is `readAt`; marking read is one bulk call answering `{"updated": n}` with no rows; deleting is a hard `204` of the caller's own row; no administrator access; reads and deletes are neither audited nor in the change feed; retention settled 28 November 2026 — a month after reading, the organisation's mailbox window when unread (§16.39, D-072). **D-069** — schema, migrations and indexes: PostgreSQL, one stored `local_anchor` (the work's local date and time) replacing the read-time derivation and the two-column projection, so the list order, the date filter and the cursor read one value; migrations that only add, fill and later remove, behind a schema-version guard that refuses to start against a newer database, an advisory lock at boot and a rehearsed restore; eight performance indexes, each named to the query that forces it — five when D-069 was recorded, three added since — plus seven uniqueness rules (§16.37 carries the per-table inventory); and an install epoch in every cursor, bumped on a restore, so clients re-sync instead of waiting forever (§16.36). **D-070** — the tables and their constraints: a membership's status is `active`, `inactive` or `removed`, with at most one non-removed membership per person and the role on the membership; a project's name need not be unique; a coordinator is a `project_coordinators` grant and never an assignment type; `time_entries` stores no `project_id`, its activity being its project claim, so `projectId` is derived on read and not accepted on write; the coordinator edit switch defaults off; one person may hold one pending assignment request per project; the entry's field is `notes`; and anonymisation is handed to a review of its own. Its per-table constraints give the engine the ones it can hold — the activity or the project-less description, the two entry shapes, the decision fields agreeing with `approval_status`, the all-or-none deletion triple — plus four uniqueness constraints, and name the rules it cannot (overlap, eligibility, self-approval, the last administrator, notification fan-out, audit immutability by privilege rather than trigger) with the layer that does (§16.37). **D-071** — anonymisation on its own terms: erasure stays as one administrator's act against one person, the user row pseudonymised in place as "Former member" at `erased@invalid`, the work and its attributions intact, the erasure's own row naming the destroyed fields without their values, the mailbox emptied under that row and not audited per notification, the claim corrected from anonymity to pseudonymisation, and the jurisdiction, lawful basis and retention period the record cannot supply written down as the operator's to decide (§16.38). **D-072** — retention: a period is the age at which the instance deletes a row itself, distinct from expiry, soft deletion and erasure; the organisational record and the audit trail are never deleted; a session is deleted 30 days after it ends, with its refresh-token hashes; a notification is deleted a month after it is read and, unread, at the organisation's mailbox window, whichever comes first; an organisation may set that window (1–24 months, default 12) and the window for resolved assignment requests (6 months to never, default never), shortening taking effect at the next sweep after a confirmation; nothing else is configurable; and the mechanism that enforces all of it is left open by name (§16.39), which §16.40 then decides. **D-073** — the retention sweep: an in-process housekeeping run in the API server, once at boot after the schema guard and daily at 03:00 in the organisation's time zone, guarded by a non-blocking advisory lock of its own so one runner deletes at a time; 500 rows per transaction and at most 10,000 per class per run; the organisation's windows and the deployment's session limits read at the start of each run; a failed batch logged and left for the next run rather than blocking startup; one log line per run and no endpoint, audit row or change-feed entry; and two `notifications` indexes admitted by §16.37 rule 10, which now counts seven (§16.40). **D-074** — the report export: `format=json|csv` on the one report route, the grouped JSON unchanged and CSV carrying the detail rows those totals were summed from, both taken from one read-only `REPEATABLE READ` transaction so the file and the report cannot disagree; synchronous and streamed, capped at 100,000 rows and 60 seconds and refused as `413 EXPORT_TOO_LARGE` before the first byte, with no job queue, no stored artifact and nothing to expire; columns `workDate, memberName, memberId, project, activity, startedAt, durationSeconds, hours, approvalStatus` with `hours` rounded once to two decimals half-up, no address and no notes, and an erased member reading "Former member"; administrators only, coordinators keeping the JSON report; one audit row per started export with `action="export"` and the filters in `changes`, written before the stream, which amends §16.34's "a report leaves no audit row" and adds `export` to its vocabulary; and the import, recommended out of the MVP, put back into scope on the same day as a decision still to be taken (§16.41). **D-075** — the import: one `POST /v1/imports` taking a CSV of time entries against members, projects, activities and assignments that already exist, none of which the import creates; administrators only; every row checked by the routes' own rules (60–86,400 seconds, the five-minute future tolerance, assignment eligibility, the activity belonging to the stated project), the whole file applied or none of it, with `?dryRun=true` reporting the same problems and writing nothing; duplicates refused by the file's SHA-256 (`409 IMPORT_ALREADY_APPLIED`) and by member, work date, start and length, never silently skipped; 10,000 rows and 1 MiB within 60 seconds, refused as `413 IMPORT_TOO_LARGE`; the member is the author and the administrator the actor, with only `approved` and `not_required` rows accepted and the importer recorded as having asserted the approval; one `import` audit row per file and none per imported entry, which amends §16.34 rule 1; and no install-epoch bump, because an import only inserts (§16.42). **D-076** — counting for UI elements: one caller-scoped `GET /v1/me/counts` returning three integers — unread notifications, pending approvals in the caller's scope, and pending assignment requests awaiting the caller — each defined by the same predicate as the list it summarises, computed in one statement at read time and never stored or cached; `computedAt` for freshness; a key absent rather than zero when the caller has no such queue; the coordinator's badge as one number across all their projects; no count in any list body, resource or mutation, and a fourth counter a decision of its own; and no new index, the two queue counters running on the scan §16.36 rule 11 already accepts, so the performance inventory stays at seven (§16.43). **D-077** — the first-administrator bootstrap: one installation command run at the instance's own shell before the server first serves, writing the organisation row, one user and one active `administrator` membership in one transaction; it refuses while any active administrator exists and offers no `--force`; it adopts an existing address but refuses an anonymised one; it runs boot's migrator under boot's lock and leaves the credential to D-078 (§16.45); and it writes no audit row, amending §16.34 rule 1, because an installation has no authenticated caller (§16.44). **D-078** — the credential: there is none; an administrator issues a single-use enrolment grant for a named person, shown as a QR code or read aloud as twelve Crockford base32 characters (60 bits, HMAC-SHA256 at rest, unique on `code_hash`), live for 48 hours by default and configurable from 1 hour to 7 days, void after five attempts; redeemed at an unauthenticated `POST /v1/auth/enrol`, which mints a D-056 session and so keeps the token-minting routes at two; issued by an administrator for an approved membership only, by a volunteer for their own additional device, and — for the first administrator that D-077's installation command creates — by a console command rather than by the installation; no password, no email, no third party and no self-registration; sessions now idle out at 180 days and die absolutely at 400; the audit vocabulary gains `enrolment_issued` and `enrolled`; and the client's storage obligations — Keychain `ThisDeviceOnly`, Keystore, backup exclusion, no deep links — are part of the contract (§16.45). **D-079** — the join ticket: a reusable, count-capped, hour-long door
+refusals and replays are not audited (§16.34). **D-068** — notifications: in-app only; one row per recipient written in the act's own transaction, with the recipient set resolved at write time and the actor never notified; thirteen fixed types and an explicit raises-nothing list; exactly once per act by a uniqueness constraint; unread is `readAt`; marking read is one bulk call answering `{"updated": n}` with no rows; deleting is a hard `204` of the caller's own row; no administrator access; reads and deletes are neither audited nor in the change feed; retention settled 28 November 2026 — a month after reading, the organisation's mailbox window when unread (§16.39, D-072). **Amended 30 November 2026 (§16.57, D-090):** thirteen types, `PROJECT_CREATION_APPROVED` and `PROJECT_CREATION_REJECTED` joining for the request an approval turns into a project. **D-069** — schema, migrations and indexes: PostgreSQL, one stored `local_anchor` (the work's local date and time) replacing the read-time derivation and the two-column projection, so the list order, the date filter and the cursor read one value; migrations that only add, fill and later remove, behind a schema-version guard that refuses to start against a newer database, an advisory lock at boot and a rehearsed restore; eight performance indexes, each named to the query that forces it — five when D-069 was recorded, three added since — plus seven uniqueness rules (§16.37 carries the per-table inventory); and an install epoch in every cursor, bumped on a restore, so clients re-sync instead of waiting forever (§16.36). **D-070** — the tables and their constraints: a membership's status is `active`, `inactive` or `removed`, with at most one non-removed membership per person and the role on the membership; a project's name need not be unique; a coordinator is a `project_coordinators` grant and never an assignment type; `time_entries` stores no `project_id`, its activity being its project claim, so `projectId` is derived on read and not accepted on write; the coordinator edit switch defaults off; one person may hold one pending assignment request per project; the entry's field is `notes`; and anonymisation is handed to a review of its own. Its per-table constraints give the engine the ones it can hold — the activity or the project-less description, the two entry shapes, the decision fields agreeing with `approval_status`, the all-or-none deletion triple — plus four uniqueness constraints, and name the rules it cannot (overlap, eligibility, self-approval, the last administrator, notification fan-out, audit immutability by privilege rather than trigger) with the layer that does (§16.37). **D-071** — anonymisation on its own terms: erasure stays as one administrator's act against one person, the user row pseudonymised in place as "Former member" at `erased@invalid`, the work and its attributions intact, the erasure's own row naming the destroyed fields without their values, the mailbox emptied under that row and not audited per notification, the claim corrected from anonymity to pseudonymisation, and the jurisdiction, lawful basis and retention period the record cannot supply written down as the operator's to decide (§16.38). **D-072** — retention: a period is the age at which the instance deletes a row itself, distinct from expiry, soft deletion and erasure; the organisational record and the audit trail are never deleted; a session is deleted 30 days after it ends, with its refresh-token hashes; a notification is deleted a month after it is read and, unread, at the organisation's mailbox window, whichever comes first; an organisation may set that window (1–24 months, default 12) and the window for resolved assignment requests (6 months to never, default never), shortening taking effect at the next sweep after a confirmation; nothing else is configurable; and the mechanism that enforces all of it is left open by name (§16.39), which §16.40 then decides. **D-073** — the retention sweep: an in-process housekeeping run in the API server, once at boot after the schema guard and daily at 03:00 in the organisation's time zone, guarded by a non-blocking advisory lock of its own so one runner deletes at a time; 500 rows per transaction and at most 10,000 per class per run; the organisation's windows and the deployment's session limits read at the start of each run; a failed batch logged and left for the next run rather than blocking startup; one log line per run and no endpoint, audit row or change-feed entry; and two `notifications` indexes admitted by §16.37 rule 10, which now counts seven (§16.40). **D-074** — the report export: `format=json|csv` on the one report route, the grouped JSON unchanged and CSV carrying the detail rows those totals were summed from, both taken from one read-only `REPEATABLE READ` transaction so the file and the report cannot disagree; synchronous and streamed, capped at 100,000 rows and 60 seconds and refused as `413 EXPORT_TOO_LARGE` before the first byte, with no job queue, no stored artifact and nothing to expire; columns `workDate, memberName, memberId, project, activity, startedAt, durationSeconds, hours, approvalStatus` with `hours` rounded once to two decimals half-up, no address and no notes, and an erased member reading "Former member"; administrators only, coordinators keeping the JSON report; one audit row per started export with `action="export"` and the filters in `changes`, written before the stream, which amends §16.34's "a report leaves no audit row" and adds `export` to its vocabulary; and the import, recommended out of the MVP, put back into scope on the same day as a decision still to be taken (§16.41). **D-075** — the import: one `POST /v1/imports` taking a CSV of time entries against members, projects, activities and assignments that already exist, none of which the import creates; administrators only; every row checked by the routes' own rules (60–86,400 seconds, the five-minute future tolerance, assignment eligibility, the activity belonging to the stated project), the whole file applied or none of it, with `?dryRun=true` reporting the same problems and writing nothing; duplicates refused by the file's SHA-256 (`409 IMPORT_ALREADY_APPLIED`) and by member, work date, start and length, never silently skipped; 10,000 rows and 1 MiB within 60 seconds, refused as `413 IMPORT_TOO_LARGE`; the member is the author and the administrator the actor, with only `approved` and `not_required` rows accepted and the importer recorded as having asserted the approval; one `import` audit row per file and none per imported entry, which amends §16.34 rule 1; and no install-epoch bump, because an import only inserts (§16.42). **D-076** — counting for UI elements: one caller-scoped `GET /v1/me/counts` returning three integers — unread notifications, pending approvals in the caller's scope, and pending assignment requests awaiting the caller — each defined by the same predicate as the list it summarises, computed in one statement at read time and never stored or cached; `computedAt` for freshness; a key absent rather than zero when the caller has no such queue; the coordinator's badge as one number across all their projects; no count in any list body, resource or mutation, and a fourth counter a decision of its own; and no new index, the two queue counters running on the scan §16.36 rule 11 already accepts, so the performance inventory stays at seven (§16.43). **D-077** — the first-administrator bootstrap: one installation command run at the instance's own shell before the server first serves, writing the organisation row, one user and one active `administrator` membership in one transaction; it refuses while any active administrator exists and offers no `--force`; it adopts an existing address but refuses an anonymised one; it runs boot's migrator under boot's lock and leaves the credential to D-078 (§16.45); and it writes no audit row, amending §16.34 rule 1, because an installation has no authenticated caller (§16.44). **D-078** — the credential: there is none; an administrator issues a single-use enrolment grant for a named person, shown as a QR code or read aloud as twelve Crockford base32 characters (60 bits, HMAC-SHA256 at rest, unique on `code_hash`), live for 48 hours by default and configurable from 1 hour to 7 days, void after five attempts; redeemed at an unauthenticated `POST /v1/auth/enrol`, which mints a D-056 session and so keeps the token-minting routes at two; issued by an administrator for an approved membership only, by a volunteer for their own additional device, and — for the first administrator that D-077's installation command creates — by a console command rather than by the installation; no password, no email, no third party and no self-registration; sessions now idle out at 180 days and die absolutely at 400; the audit vocabulary gains `enrolment_issued` and `enrolled`; and the client's storage obligations — Keychain `ThisDeviceOnly`, Keystore, backup exclusion, no deep links — are part of the contract (§16.45). **D-079** — the join ticket: a reusable, count-capped, hour-long door
 (`join_tickets`, unique on `code_hash`, 1 hour by default and configurable from
 10 minutes to 4 hours, 20 admissions by default and 100 at most) shown as one QR
 to a room, redeemed by an unauthenticated `POST /v1/auth/join` that creates the
@@ -1323,7 +1323,7 @@ release that speaks the successor, announced in `Deprecation` and `Sunset` heade
 `Hourly-API-Version` on every response and before a credential is spent, and afterwards
 answering `410 API_VERSION_RETIRED` with the supported versions on every path before
 authentication; a client keeps its offline queue across the update, and one code keeps
-one meaning across versions (§16.50). **D-089** — leaving and removal: a volunteer ends their own assignment at once at `POST /v1/assignments/{id}/departure`, with no approval mode, no organisation setting and no departure request — §5.4's two-mode requirement is withdrawn rather than built — while removing someone is a separate act at `POST /v1/assignments/{id}/removal`, by an administrator or a coordinator holding an active grant on the project, raising the existing `ASSIGNMENT_ENDED` to the person removed; both write D-084's `ended_at`, `ends_on` and `ended_by`, the first write wins and a second call answers `200` with the row as it stands, a departure writes one `ASSIGNMENT_ENDED` row per coordinator holding an active grant on the project at the instant of the write, with the actor excluded from their own act's notifications and an administrator without a grant not a recipient, while a removal raises the same type to the person removed; no table, column, index, setting, error code or notification type is added (§16.56). **D-088** — a policy change and the work in flight: a setting is either a submission policy, which governs work by the instant the server accepts it, or an act-time permission, read when someone acts — and a change never converts what is already pending: turning assignment approval off does not auto-approve requests, turning it on neither cancels them nor back-fills requests for existing assignments, a pending entry keeps its handling, and a pending membership or access request stays an administrator's decision; the volunteer's escape from a queue nobody needs is to withdraw and join directly, and act-time switches like the coordinator edit switch apply to the next act only; a settings change is one administrator's audited act, effective on acceptance, with `organisation` joining D-067's entity types as the eighth so the row has an entity to name; no policy is copied onto rows, because `approvalStatus`, a request's existence and a membership's `pending` status already record how each entered (§16.55). **D-087** — the profile: two fields, `displayName` and `email`, and only two — §16.37's single `display_name` supersedes §3.4's first/last proposal, which no table ever carried — edited by their owner at `PATCH /v1/me`, because nothing verifies an address and an administrator able to rewrite one could move another person's sign-in door with no check on either side; an address change is a fresh claim refused as `409 EMAIL_IN_USE` when a live account holds it and released the moment it is replaced, with sessions surviving because a session names the user and never the address; a rename relabels reports because `memberName` is the current name rather than a copy; one `updated` audit row, no notification, no version and last write wins; and a coordinator-facing directory carries `id` and `displayName` without the address (§16.54). **D-086** — the removal act: `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership rather than a `204` because the row survives, idempotent by outcome so a lost response is not retried for ever, `409 LAST_ADMINISTRATOR` when the act would leave no active administrator (the count rather than the actor, including one performed on oneself), and one transaction that ends the membership, every open coordinator grant, every active assignment with D-084's columns and every pending assignment request with D-085's `cancelled` — assignments being the record the earlier effects had left out, which would otherwise have kept a removed person's dates eligible and revived them on a rejoin; sessions stop through D-056's per-request check rather than a write, no notification is written because the recipient can no longer authenticate, and one `revoked` row against the user is the record (§16.53). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
+one meaning across versions (§16.50). **D-090** — project creation under approval: `projectCreationRequiresApproval` is act-time on `POST /v1/projects` and a submission policy for the request it forces — with the setting on, a member without the administrator role creates a project only by filing `POST /v1/project-creation-requests`, which an administrator approves at `POST /v1/project-creation-requests/{id}/approval` (the project written then, `active`, with the requester granted first coordinator and `granted_by` the approver, two audit rows under one `requestId`) or rejects at `…/{id}/rejection`, answering `200` with the request either way; the five statuses are assignment requests' five, withdrawal is the requester's own act, a membership ending cancels what it leaves pending, and the queue stays decidable after the setting moves; an administrator's own creation is never queued and carries no grant; `projects` gains no state, and no setting, error code or index is added; `project_creation_request` joins D-067's entity types as the ninth and D-068's types become thirteen, `PROJECT_CREATION_APPROVED` and `PROJECT_CREATION_REJECTED` both going to the requester and neither to an administrator (§16.57). **D-089** — leaving and removal: a volunteer ends their own assignment at once at `POST /v1/assignments/{id}/departure`, with no approval mode, no organisation setting and no departure request — §5.4's two-mode requirement is withdrawn rather than built — while removing someone is a separate act at `POST /v1/assignments/{id}/removal`, by an administrator or a coordinator holding an active grant on the project, raising the existing `ASSIGNMENT_ENDED` to the person removed; both write D-084's `ended_at`, `ends_on` and `ended_by`, the first write wins and a second call answers `200` with the row as it stands, a departure writes one `ASSIGNMENT_ENDED` row per coordinator holding an active grant on the project at the instant of the write, with the actor excluded from their own act's notifications and an administrator without a grant not a recipient, while a removal raises the same type to the person removed; no table, column, index, setting, error code or notification type is added (§16.56). **D-088** — a policy change and the work in flight: a setting is either a submission policy, which governs work by the instant the server accepts it, or an act-time permission, read when someone acts — and a change never converts what is already pending: turning assignment approval off does not auto-approve requests, turning it on neither cancels them nor back-fills requests for existing assignments, a pending entry keeps its handling, and a pending membership or access request stays an administrator's decision; the volunteer's escape from a queue nobody needs is to withdraw and join directly, and act-time switches like the coordinator edit switch apply to the next act only; a settings change is one administrator's audited act, effective on acceptance, with `organisation` joining D-067's entity types as the eighth so the row has an entity to name; no policy is copied onto rows, because `approvalStatus`, a request's existence and a membership's `pending` status already record how each entered (§16.55). **D-087** — the profile: two fields, `displayName` and `email`, and only two — §16.37's single `display_name` supersedes §3.4's first/last proposal, which no table ever carried — edited by their owner at `PATCH /v1/me`, because nothing verifies an address and an administrator able to rewrite one could move another person's sign-in door with no check on either side; an address change is a fresh claim refused as `409 EMAIL_IN_USE` when a live account holds it and released the moment it is replaced, with sessions surviving because a session names the user and never the address; a rename relabels reports because `memberName` is the current name rather than a copy; one `updated` audit row, no notification, no version and last write wins; and a coordinator-facing directory carries `id` and `displayName` without the address (§16.54). **D-086** — the removal act: `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership rather than a `204` because the row survives, idempotent by outcome so a lost response is not retried for ever, `409 LAST_ADMINISTRATOR` when the act would leave no active administrator (the count rather than the actor, including one performed on oneself), and one transaction that ends the membership, every open coordinator grant, every active assignment with D-084's columns and every pending assignment request with D-085's `cancelled` — assignments being the record the earlier effects had left out, which would otherwise have kept a removed person's dates eligible and revived them on a rejoin; sessions stop through D-056's per-request check rather than a write, no notification is written because the recipient can no longer authenticate, and one `revoked` row against the user is the record (§16.53). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
 section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until decided. The **D-032** row above is now answered: see D-041. This register should be reconciled with §§15–16 when the document is next consolidated. **Amended 28 November 2026 (D-078, §16.45):** D-004 is superseded — there is no self-registration — **and amended again 28 November 2026 (D-079, §16.46):** it exists in one shape, behind a join ticket, creating a pending membership and a session that reaches nothing — and D-005's credential is settled as an administrator-issued enrolment grant, so both rows read as history.
 
 ## 13. Outstanding decisions and recommended order
@@ -3652,20 +3652,23 @@ the creator so the audit trail shows it for what it is.
 **Project-creation approval.** An organisation-wide setting,
 `projectCreationRequiresApproval`, default off. When it is on:
 
-- the project is created in a `pending` state, visible to its creator and to
-  administrators only;
-- the creator's grant is recorded but exercises no authority over
-  assignments, entries or other members until the project is active;
-- the creator may edit the project or withdraw it; withdrawal retains the
-  record rather than deleting it;
-- an administrator approves it, making it `active`, or rejects it;
-- a pending project accepts no assignments, assignment requests or time
-  entries.
+- a member without the administrator role creates a project by filing a
+  request, and no project exists until an administrator approves it, so there
+  is nothing half-built to assign to, schedule against or report on;
+- the request is visible to the person who filed it and to administrators, and
+  the requester may withdraw it; withdrawal retains the record rather than
+  deleting it;
+- an administrator approves it — the project is written then, `active`, with
+  the requester as its first coordinator — or rejects it;
+- an administrator's own creation is never queued: it is `active` from the
+  first write, with no grant, as the paragraph above already says.
 
-This is the first project state beyond active and archived. The naming and
-the full transition set belong to the state machine (§15.12 item 1); this
-decision fixes only that creation may require approval and what stays shut
-until it is given.
+**Amended 30 November 2026 (§16.57, D-090):** this paragraph first described a
+project created in a `pending` state, which would have been a third state the
+table has never carried. The owner has settled a request object instead: the
+project is written on approval, the intention is what waits, and `projects`
+keeps its four columns. What the paragraph required — a second signature before
+a project exists — is unchanged; only the object that holds it has moved.
 
 **Accepted costs.**
 
@@ -3683,8 +3686,8 @@ until it is given.
   self-approved entry obvious after the fact.
 - An administrator is not automatically in a coordinator list, so "who runs
   this project?" is answered by grants, never by roles.
-- Creation approval adds a project state the client must render and the
-  state machine must incorporate.
+- Creation approval adds a request the client must render and a queue an
+  administrator has to watch, without adding a project state.
 
 **Rejected alternatives.**
 
@@ -6643,9 +6646,12 @@ collection shows a caller the rows their own read scope already allows.**
    ids), `at`, `actorId`, `entityType`, `entityId`, `action`, `requestId`, an
    optional `reason`, and `changes`. `entityType` is one of `time_entry`,
    `project`, `activity`, `assignment`, `assignment_request`,
-   `project_coordinator`, `organisation` or `user`. **Amended 29 November
-   2026 (§16.55, D-088):** `organisation` joins them as the eighth, so a
-   settings change has an entity to be filed against. `requestId` is the same id the caller got
+   `project_creation_request`, `project_coordinator`, `organisation` or
+   `user`. **Amended 29 November 2026 (§16.55, D-088):** `organisation` joins
+   them as the eighth, so a settings change has an entity to be filed
+   against. **Amended 30 November 2026 (§16.57, D-090):**
+   `project_creation_request` joins them as the ninth, so an approval has both
+   the decision and the project it produced to be filed under. `requestId` is the same id the caller got
    in `X-Request-Id` (D-053), which is what joins a row to a log line and a
    support report. `changes` holds only the fields the write moved, each as
    `{ "before": …, "after": … }`, with `before: null` on a create and
@@ -6859,26 +6865,33 @@ is a record and not a message that was either delivered or lost.
    later is not told about the request that was already pending — the pending
    queue is that catch-up route — and one removed a minute later keeps the row
    she was already given.
-3. **Eleven types, and an explicit list of what raises nothing.** The
+3. **Thirteen types, and an explicit list of what raises nothing.** The
    vocabulary is fixed: `ASSIGNMENT_REQUEST_SUBMITTED`,
    `ASSIGNMENT_REQUEST_WITHDRAWN`, `ASSIGNMENT_REQUEST_APPROVED`,
    `ASSIGNMENT_REQUEST_REJECTED`, `ASSIGNMENT_REQUEST_CANCELLED`,
    `ASSIGNMENT_CREATED`, `ASSIGNMENT_ENDED`, `COORDINATOR_ASSIGNED`,
-   `COORDINATOR_REMOVED`, `ENTRY_APPROVED` and `ENTRY_REJECTED`. A new type is a
+   `COORDINATOR_REMOVED`, `ENTRY_APPROVED`, `ENTRY_REJECTED`,
+   `PROJECT_CREATION_APPROVED` and `PROJECT_CREATION_REJECTED`. A new type is a
    decision, not a string a caller invents. Raises nothing: an advisory overlap
    (D-062), a refused submission (D-059), a report read (D-066), a notification
-   read or deleted, a change-feed pull (D-064), and — because there is no server
-   timer — a timer start or stop (D-048). `message` carries human-written text
-   only, which in the MVP means a rejection reason; every other type is rendered
-   from the client's own text for that type.
+   read or deleted, a change-feed pull (D-064), the arrival of a project-creation
+   request — only its decision is announced (§16.57, D-090) — and, because there
+   is no server timer, a timer start or stop (D-048). `message` carries
+   human-written text only, which in the MVP means a rejection reason; every
+   other type is rendered from the client's own text for that type.
+   **Amended 30 November 2026 (§16.57, D-090):** the two creation types join for
+   the request an approval turns into a project, and both go to the requester,
+   which is why the vocabulary is thirteen.
+
 4. **The actor is never notified of their own act.** Nadia's approval does not
    arrive in Nadia's inbox. This is what keeps a coordinator's mailbox a list of
    things to *do* rather than a log of what they have done, and it is why the
    fan-out in rule 2 excludes the caller before it counts recipients.
 5. **Exactly once per act, by a uniqueness constraint.** The row is unique on
    recipient, type and subject: the entry's `id` together with the `version`
-   that was approved or rejected, and the request's `id` for the five request
-   types. A retried write is a replay and inserts nothing (D-055 rule 4); a
+   that was approved or rejected, and the request's `id` for the
+   assignment-request types and the creation-request types. A retried write is a
+   replay and inserts nothing (D-055 rule 4); a
    later approval of the same entry at a higher `version` is a genuinely new act
    and does notify.
 6. **Unread is `readAt`, and there is one row per person.** `readAt` is null
@@ -6932,7 +6945,8 @@ GET /v1/notifications?unreadOnly=true
     { "id": "5b7c…", "type": "ASSIGNMENT_REQUEST_APPROVED",
       "createdAt": "2026-11-23T09:10:04Z", "readAt": null,
       "entryId": null, "projectId": "a3f1…",
-      "assignmentRequestId": "c19e…", "message": null }
+      "assignmentRequestId": "c19e…", "projectCreationRequestId": null,
+      "message": null }
   ],
   "nextCursor": "eyJjIjoibm90aWZpY2F0aW9ucyIsImYiOiJ1bnJlYWQiLCJrIjpbIjIwMjYtMTEtMjNUMDk6MTA6MDRaIiwiNWI3YyJdfQ",
   "pageSize": 50
@@ -7202,7 +7216,7 @@ and a rehearsed restore; eight performance indexes and seven uniqueness rules �
 | `notifications (created_at)` | the retention sweep (§16.40): the unread clock and the window cap | the sweep reads every notification on every run, so this is a full-table range read rather than a filtered list; without it each daily run scans the largest growing table, at any instance size |
 | `notifications (read_at)` **partial** `WHERE read_at IS NOT NULL` | the sweep's read clock (§16.40) | only read rows have that clock, and the partial predicate keeps unread rows — the majority, since most notifications are never opened — out of an index that never needs them |
 | `volunteer_assignments (volunteer_id, project_id, starts_on)` | assignment eligibility (§16.51, D-084): every entry create, every date move and every imported row | one volunteer's assignments on one project, read as a date range; without it each check scans the whole table, which is the full-table read D-073 admitted two indexes for rather than a guess at a filter |
-| `notifications (recipient_id, type, subject_id, subject_version)` **unique** | exactly once per act (§16.35 rule 5) | the rule is enforced by the engine or it is not enforced. `subject_version` is `0`, never null, for the five request types: a unique index treats nulls as distinct, so a null there would let the same request be announced twice |
+| `notifications (recipient_id, type, subject_id, subject_version)` **unique** | exactly once per act (§16.35 rule 5) | the rule is enforced by the engine or it is not enforced. `subject_version` is `0`, never null, for the request types: a unique index treats nulls as distinct, so a null there would let the same request be announced twice |
 | `memberships (user_id)` **unique, partial** `WHERE status <> 'removed'` | one live membership per person (§16.37 answer 1) | a removed row is retained (D-052) and a rejoin adds a new one, so the predicate, not the column, is what makes a person have one membership at a time |
 | `users (lower(email))` **unique, partial** `WHERE anonymised_at IS NULL` | a real address is never blocked by an anonymised placeholder (D-052's accepted cost) | case-folded because the same address in two cases is one address; partial because the placeholder must be allowed to repeat |
 | `assignment_requests (volunteer_id, project_id)` **unique, partial** `WHERE status = 'pending'` | at most one pending request per person per project (§16.37 answer 7) | a double tap or a replayed queue must resolve to one request a coordinator can decide once; resolved rows stay outside the predicate so history accumulates |
@@ -7597,13 +7611,14 @@ made by a migration, a console or a future route nobody has written yet.
 | `users` | `id`, `email`, `display_name`, `anonymised_at` | partial unique on `lower(email) WHERE anonymised_at IS NULL`; `display_name` not empty and at most 100 characters; `email` at most 254 characters (§16.54, D-087) | D-052's accepted cost, now enforced: an anonymised placeholder can never block a real address — it is the constant `erased@invalid` (§16.38, D-071) — and two live accounts cannot share one |
 | `memberships` | `id`, `user_id`, `role`, `status`, `joined_at`, `removed_at` | `role IN ('volunteer','administrator')`; `status IN ('active','inactive','pending','removed')`; `removed_at` set exactly when `removed`; partial unique `(user_id) WHERE status <> 'removed'` | answer 1: one live membership per person, and a rejoin after removal; a `pending` row counts as live, so one person cannot hold two applications at once |
 | `projects` | `id`, `name`, `created_by`, `archived_at` | `name` non-empty; no uniqueness | answer 3 |
+| `project_creation_requests` | `id`, `requested_by`, `name`, `status`, `requested_at`, `decided_at`, `decided_by`, `project_id` | `status IN ('pending','approved','rejected','withdrawn','cancelled')`; `(status = 'pending') = (decided_at IS NULL)`; `decided_at` and `decided_by` set together; `project_id` set exactly when `approved`; `name` non-empty; `requested_by` and `decided_by` foreign keys `RESTRICT`; no uniqueness | §16.57 (D-090): the intention to create a project, held apart from the project itself, so `projects` gains no state. The status shape is assignment requests' (§16.52, D-085), `project_id` is what the approval produced, and the absent uniqueness lets one person ask for two projects at once |
 | `activities` | `id`, `project_id`, `name`, `archived_at` | `project_id NOT NULL`; `name` non-empty | this `NOT NULL` is what lets `time_entries` drop `project_id` (answer 5) |
 | `project_coordinators` | as D-051 already fixed them | partial unique `(project_id, user_id) WHERE ended_at IS NULL`; `ended_at` and `ended_by` set together; `granted_at <= ended_at` when ended | one active grant per person per project, and a grant that cannot claim to have ended without saying who ended it |
 | `volunteer_assignments` | `id`, `volunteer_id`, `project_id`, `started_at`, `ended_at`, `ended_by`, `starts_on`, `ends_on` | both foreign keys `RESTRICT`; `ended_at` and `ended_by` set together; `ends_on` set exactly when `ended_at` is; `ends_on >= starts_on`; `ended_at >= started_at`; no overlap rule | §16.51 (D-084) fixes the types the shape was waiting on: the instants are the boundary and the acts that wrote it, the dates are their organisation-zone projections frozen at write, and eligibility compares the entry's frozen work date to them. Overlap stays permitted, so an active assignment and a new one may cover the same day |
 | `assignment_requests` | `id`, `volunteer_id`, `project_id`, `status`, `requested_at`, `decided_at`, `decided_by` | `status IN ('pending','approved','rejected','withdrawn','cancelled')`; `(status = 'pending') = (decided_at IS NULL)`; `decided_at` and `decided_by` set together; partial unique `(volunteer_id, project_id) WHERE status = 'pending'` | answer 7, plus a decision that cannot be undated. A withdrawal stamps both fields with the volunteer, because a null there would read as "never decided"; a cancellation stamps them with the act that archived the project or ended the membership (§16.52, D-085), so the fifth status cannot be mistaken for the volunteer's own withdrawal |
 | `time_entries` | `id`, `volunteer_id`, `activity_id`, `activity_description`, `started_at`, `ended_at`, `duration_seconds`, `local_anchor`, `notes`, `approval_status`, `submitted_at`, `approved_at`, `rejected_at`, `reviewed_by`, `rejection_reason`, `deleted_at`, `deleted_by`, `delete_reason`, `change_seq`, `version` | the five groups of checks below | the entry is where the record's rules meet, and none of them may depend on a route remembering |
-| `notifications` | `id`, `recipient_id`, `type`, `subject_id`, `subject_version`, `created_at`, `read_at` | `type` in D-068's eleven; unique `(recipient_id, type, subject_id, subject_version)`; `recipient_id` foreign key `RESTRICT` | exactly once per act (D-068 rule 5), and a mailbox that cannot outlive the person it was addressed to |
-| `audit_log` | `id`, `at`, `actor_id`, `entity_type`, `entity_id`, `action`, `request_id`, `reason`, `changes` | `entity_type` in D-067's eight; `action` in D-067's eleven plus `export`, `import`, `enrolment_issued`, `enrolled`, `join_ticket_opened`, `join_ticket_revoked` `self_registered`, `sign_in_requested` and `signed_in` — twenty in all (§16.34 rule 8); `actor_id` foreign key `RESTRICT`; **no** foreign key on `entity_id`; `UPDATE` and `DELETE` revoked from the application role | insert-only is a privilege, not a promise (D-067 rule 3); the entity id is polymorphic, so no key can hold it |
+| `notifications` | `id`, `recipient_id`, `type`, `subject_id`, `subject_version`, `created_at`, `read_at` | `type` in D-068's thirteen; unique `(recipient_id, type, subject_id, subject_version)`; `recipient_id` foreign key `RESTRICT` | exactly once per act (D-068 rule 5), and a mailbox that cannot outlive the person it was addressed to |
+| `audit_log` | `id`, `at`, `actor_id`, `entity_type`, `entity_id`, `action`, `request_id`, `reason`, `changes` | `entity_type` in D-067's nine; `action` in D-067's eleven plus `export`, `import`, `enrolment_issued`, `enrolled`, `join_ticket_opened`, `join_ticket_revoked` `self_registered`, `sign_in_requested` and `signed_in` — twenty in all (§16.34 rule 8); `actor_id` foreign key `RESTRICT`; **no** foreign key on `entity_id`; `UPDATE` and `DELETE` revoked from the application role | insert-only is a privilege, not a promise (D-067 rule 3); the entity id is polymorphic, so no key can hold it |
 | `sessions` | as §16.23 sketched them | `user_id` foreign key `RESTRICT`; `revoked_at` as a tombstone; no membership check | a session outlives nothing and ends its own way; whether the membership is still active is a per-request check, not a column |
 | `enrolment_grants` | `id`, `user_id`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `consumed_at`, `attempt_count` | unique `code_hash`; both user columns foreign key `RESTRICT`; `expires_at > created_at`; `attempt_count` between 0 and 5 | the row is a credential in transit (§16.45, D-078), so the engine holds its shape: a hash cannot repeat, the window must run forwards, and a grant cannot claim more attempts than the five that void it. What it cannot hold — that redemption consumes the row exactly once, and that an expired grant is refused — belongs to the redeeming statement, which does both in one transaction |
 | `join_tickets` | `id`, `purpose`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `max_uses`, `used_count`, `revoked_at` | `purpose IN ('join','sign_in')`; unique `code_hash`; `issued_by_user_id` foreign key `RESTRICT`; `expires_at > created_at`; `max_uses` between 1 and 100; `used_count` between 0 and `max_uses`; `revoked_at` only ever set forwards | the row is a door, not a credential (§16.46, D-079): a hash cannot repeat, the window must run forwards, and the counter cannot claim more admissions than the headcount. What it cannot hold — that a use is counted in the statement that mints the person — belongs to the claim transaction |
@@ -7629,6 +7644,11 @@ and nothing else.
 **Amended 28 November 2026 (§16.45, D-078):** `enrolment_grants` joins the
 table. It is the one row here that is itself a credential in transit, and the
 one whose emptiness is the normal state — a live instance usually holds none.
+
+**Amended 30 November 2026 (§16.57, D-090):** `project_creation_requests` joins
+the table — the request an approval turns into a project — and `notifications`
+now counts D-068's thirteen types and `audit_log` D-067's nine entity types with
+it. No index moves: the table is read by one filtered list.
 
 `instance_state` (§16.36) keeps the single-row check D-069 gave it and needs
 nothing further: its three columns are the schema version, the change counter
@@ -9468,7 +9488,7 @@ rule 1 now counts six in the whole API.
 13. **Both acts are audited; neither is notified.** `enrolment_issued` records
     who handed access to whom, and `enrolled` records the redemption with the
     device label (§16.34, vocabulary extended). No notification type is added:
-    D-068's eleven stand, because the person is holding the phone when it
+    D-068's thirteen stand, because the person is holding the phone when it
     happens.
 14. **The client's storage obligations are part of the contract.** Tokens go in
     the Keychain with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` and in
@@ -10116,7 +10136,7 @@ audit trail — and nothing in the design can give him a session.
    nothing merges them.
 
 9. **No notification, no email, and no new code.** The person is holding the phone
-   when the session lands (D-068's eleven stand); the approval writes `created` for
+   when the session lands (D-068's thirteen stand); the approval writes `created` for
    the membership and `signed_in` for the session, both already in §16.34 rule 8's
    vocabulary, so the list of twenty stays twenty. The refusals are codes the
    table already carries.
@@ -11010,18 +11030,20 @@ no active administrator.**
    the installation command cannot be re-run while an administrator exists
    (§16.44).
 
-5. **One transaction, four records.** The membership's status and `removed_at`;
+5. **One transaction, five records.** The membership's status and `removed_at`;
    every open `project_coordinators` grant ended with `ended_at` and `ended_by`
    (D-051); **every active assignment ended** with D-084's `ended_at`,
    `ended_by` and `ends_on`; every pending assignment request `cancelled` with
-   `decided_by` the administrator (D-085). Time entries are untouched and keep
-   their approval state (D-065 rule 13), and pending entries stay reviewable.
+   `decided_by` the administrator (D-085); and every pending project-creation
+   request `cancelled` the same way, since §16.57 (D-090) gave creation a request
+   object to leave behind. Time entries are untouched and keep their approval
+   state (D-065 rule 13), and pending entries stay reviewable.
 
 6. **Sessions stop through the check, not a write.** D-056's per-request
    membership test and the refresh route already make every session unusable at
    the next request; the act stamps no session and deletes none.
 
-7. **No notification.** D-068's eleven include no membership type, and the
+7. **No notification.** D-068's thirteen include no membership type, and the
    recipient can no longer authenticate; the audit row is the record, and a
    rejoin (D-081) is where the person learns what happened.
 
@@ -11334,9 +11356,13 @@ row is auto-approved, auto-rejected or cancelled by a settings change.**
    one; a coordinator mid-flow gets `403 FORBIDDEN`. No pending row depends on
    an act-time setting, so there is nothing to convert.
 
-6. **Project creation is act-time today.** No pending creation object exists,
-   so a change governs only later creations; if a pending creation request is
-   ever introduced, it is a submission and rules 2–4 apply to it.
+6. **Project creation is act-time, and its queue is a submission.** No pending
+   creation object existed, so a change governed only later creations; a pending
+   creation request, if one were introduced, would be a submission and rules 2–4
+   would apply to it. **Amended 30 November 2026 (§16.57, D-090):** one has been
+   introduced, so the conditional is spent — the setting is read when the direct
+   route is attempted, and the request it forces is judged by the policy in force
+   when the server accepted it.
 
 7. **A settings change is one administrator's audited act.** Administrator-only,
    effective at the instant it is accepted, and written as one `updated` audit
@@ -11395,11 +11421,13 @@ row is auto-approved, auto-rejected or cancelled by a settings change.**
 - Two administrators changing the same setting at once resolve last-write-wins;
   the organisation row carries no `version`, and both writes are in the trail.
 
-**Left open:** what `projectCreationRequiresApproval` approves, since no
-pending project object exists; the settings route's path and field names, which
-item 29 will settle; whether any setting ever becomes immutable after data
-exists; and whether a settings change notifies anyone, which today it does not —
-no type covers it, and the actor is the only person it is guaranteed to concern.
+**Left open:** the settings route's path and field names, which item 29 will
+settle; whether any setting ever becomes immutable after data exists; and whether
+a settings change notifies anyone, which today it does not — no type covers it,
+and the actor is the only person it is guaranteed to concern. **Amended 30
+November 2026 (§16.57, D-090):** what `projectCreationRequiresApproval` approves
+is no longer open — a project-creation request, with no pending project object
+behind it.
 
 **Resolves and amends.** It closes §15.12 item 24 — the last Contract gate — so
 no gap now stands between the record and a draft, and item 29 is the drafting
@@ -11408,7 +11436,7 @@ line, makes §16.39 rule 6's settings rule the general one, adds `organisation` 
 D-067's eighth entity type and amends §16.34 rule 2 and §16.37's audit row with
 it, and records itself in the §12 register. It adds no route, error code,
 notification type or index — §16.23's nine, §16.36's eight, §16.34's twenty
-actions and D-068's eleven types stand.
+actions and D-068's thirteen types stand.
 
 ## 16.56 Leaving is the volunteer's own act; removal is someone else's
 
@@ -11486,7 +11514,7 @@ no-schema, no-setting, no-code half of the decision is unchanged.
    with no grant on that project is not a recipient either, because the
    notification names the project's roster and an administrator's view of it is
    the roster itself. No active coordinator means no row. Removal raises the same
-   type to the person removed. D-068's eleven types stand — this reuses
+   type to the person removed. D-068's thirteen types stand — this reuses
    `ASSIGNMENT_ENDED` rather than adding a type — and §5.4's "the relevant
    coordinator may be notified" is now a rule instead of a suggestion.
 
@@ -11560,9 +11588,236 @@ records itself in the §12 register.
 **Amended 30 November 2026 (§16.56, D-089):** the owner has settled that a
 departure notifies the project's coordinator. Rule 6 writes one
 `ASSIGNMENT_ENDED` row per active grant holder at the act's instant, the type
-being reused so D-068's eleven stand; the schema, the settings and the code list
+being reused so D-068's thirteen stand; the schema, the settings and the code list
 are still untouched, and the superseded consequence and worked case are amended
 in place.
+
+## 16.57 Creating a project can need a second signature
+
+**Confirmed decision (D-090) — 30 November 2026.**
+
+`projectCreationRequiresApproval` was the last setting the record carried without
+saying what it does. §4.1 had a paragraph describing a project born `pending`,
+the organisation row has had the column since §16.37 (D-070), and no table could
+hold such a project: `projects` is `id`, `name`, `created_by` and `archived_at`,
+and D-041's state machine has two states. §16.55 (D-088) therefore recorded
+creation as act-time "today" — no pending object existed — and its left-open list
+named the question. The owner's answer is a request object rather than a project
+state: a project nobody has approved does not exist yet, so what waits is the
+intention to create one.
+
+**The decision in one line: with the setting on, a member without the
+administrator role creates a project by filing a request an administrator
+approves, the project is written only on approval, and `projects` gains no
+state.**
+
+**Rules.**
+
+1. **The setting is act-time on the direct route and a submission policy for the
+   queue.** D-088 rule 1 requires every setting to say which kind it is, and this
+   one is both by nature, in the way that rule anticipated: it is read when
+   `POST /v1/projects` is attempted, which is the act, and it decides how a
+   creation *request* is handled when it arrives, which is the submission. D-088
+   rule 6 wrote the second half in advance — "if a pending creation request is
+   ever introduced, it is a submission and rules 2–4 apply to it". So an
+   administrator's direct creation is judged at the instant it is attempted, a
+   request is judged by the policy in force when the server accepted it, and
+   turning the setting off neither approves, rejects nor cancels a pending
+   request (D-088 rule 3): the queue stays decidable and the requester may still
+   withdraw. The routes are symmetric: with the setting on, `POST /v1/projects`
+   refuses a non-administrator and the request route is open; with it off, the
+   request route refuses as `403 FORBIDDEN` with `details.setting`, because
+   creation is direct and a queue nobody needs is not written.
+
+2. **Two ways to create, and a project comes out of exactly one of them.**
+   `POST /v1/projects` with `{ "name": … }` is the direct route. With the setting
+   off any active member may call it: `201`, `Location`, and the creator granted
+   as the project's first coordinator in the same transaction unless the creator
+   is an administrator (§4.1, D-051). With the setting on it answers `403
+   FORBIDDEN` to a member without the administrator role, in the shape §16.32
+   rule 8 already uses for a setting's refusal, and the message names the request
+   route:
+
+   ```json
+   {
+     "error": {
+       "code": "FORBIDDEN",
+       "message": "Creating a project needs an administrator's approval in this organisation. File a project-creation request.",
+       "details": { "setting": "projectCreationRequiresApproval" },
+       "requestId": "0193a0f4-6b1e-7c2d-8f3a-5d9e7b1c4a63"
+     }
+   }
+   ```
+
+   An administrator is never refused and never queued: the project is born
+   `active` with no grant, because §4.1.3 keeps administrators out of coordinator
+   lists and their authority needs none.
+
+3. **The request is an object with its own routes.** `POST
+   /v1/project-creation-requests` takes `{ "name": … }` from an active member and
+   answers `201` with `Location`: status `pending`, `requestedBy` the caller, and
+   an id minted by the client (D-049), so a double tap or a replayed offline
+   queue is a replay rather than a second request (D-055 rule 4). An
+   administrator calling it is `403 FORBIDDEN` — they create directly — and a
+   caller whose membership is not active is refused by the ordinary membership
+   check. The read shape is `{ id, name, status, requestedBy, requestedAt,
+   decidedAt, decidedBy, projectId }`, and `GET /v1/project-creation-requests`
+   lists it in §16.21's envelope, ordered `requestedAt` then `id`, both
+   descending, filtered by `status`: an administrator sees every request and a
+   member sees their own, which is §16.34 rule 5's predicate applied to this
+   entity.
+
+4. **Approval creates the project, and the requester coordinates it.** `POST
+   /v1/project-creation-requests/{id}/approval`, administrator only, one
+   transaction: the `projects` row (`active`, `created_by` the requester, the
+   name the request carries); the requester's `project_coordinators` grant with
+   `granted_by` the approving administrator; the request `approved` with
+   `decided_at` and `decided_by` stamped; the `PROJECT_CREATION_APPROVED`
+   notification; and **two audit rows** — `approved` against
+   `project_creation_request` and `created` against `project`, carrying the same
+   `requestId` (D-067), because the decision and the object it produced are two
+   facts and a reader searching either has to find the act. It answers `200`
+   with the request's read shape, `projectId` naming the new project, which is
+   thereafter an ordinary project in every rule the record has. The approver does
+   not rewrite the name: renaming is the project's own edit once it exists, and
+   an approval that also edited would be a second act with one audit row.
+
+5. **Rejection ends the request and stores no reason on the row.**
+   `POST /v1/project-creation-requests/{id}/rejection`, administrator only,
+   optional body `{ "reason": … }`, `200` with the request. The reason is
+   human-written text: it lands in the notification's `message` (D-068 rule 3)
+   and the audit row's `reason`, and nowhere else — no column is added for it,
+   the answer §16.53 rule 8 gives a removal's reason.
+
+6. **Withdrawal is the requester's own act, and a decided request cannot be
+   withdrawn.** `POST /v1/project-creation-requests/{id}/withdrawal`, the
+   requester only, no body, `200` with the request, `withdrawn`, `decided_at`
+   and `decided_by` stamped with the caller (§16.37's constraint shape). A
+   second withdrawal answers `200` with the row as it stands, idempotent by
+   outcome (D-086); withdrawing an `approved`, `rejected` or `cancelled` request
+   is `409 INVALID_TRANSITION` with `details.from`, `details.to` and
+   `details.allowedFrom`. Approval or rejection of a request that is no longer
+   `pending` is the same `409`.
+
+7. **A membership ending cancels what it leaves pending.** D-086 rule 5's
+   transaction gains a fifth record: every `pending` creation request the person
+   holds becomes `cancelled`, `decided_at` the act's instant and `decided_by` the
+   administrator — `cancelled` rather than `withdrawn` for D-085's reason, that
+   the person did not withdraw it. No notification is written, because the
+   requester can no longer authenticate (D-085 rule 4).
+
+8. **Two notifications, both to the requester, and none to administrators.**
+   Approval raises `PROJECT_CREATION_APPROVED` and rejection
+   `PROJECT_CREATION_REJECTED`, in the act's own transaction (D-068 rule 2), with
+   the actor excluded (rule 4), `subject_id` the request's id and
+   `subject_version` `0` — never null, so the uniqueness rule holds (§16.36 rule
+   10). The notification read shape gains `projectCreationRequestId`, and
+   `projectId` is set on an approval and null on a rejection. **A request's
+   arrival notifies nobody**: the pending queue is where an administrator finds
+   it, the way a pending membership is found rather than announced, and "every
+   administrator" is not a roster this vocabulary names.
+
+9. **The five statuses are the ones D-085 already fixed.** `pending`, `approved`,
+   `rejected`, `withdrawn`, `cancelled` — no sixth. The engine holds what it can:
+   `status IN (…)`; `(status = 'pending') = (decided_at IS NULL)`; `decided_at`
+   and `decided_by` set together; `project_id` set exactly when `approved`; `name`
+   non-empty, which is §16.37's `projects` rule; `requested_by` and `decided_by`
+   foreign keys `RESTRICT`, so a request cannot outlive the people in it. There is
+   **no uniqueness rule**: one person may hold several pending requests, each
+   naming a different project, and a double tap is D-049's client-minted id
+   rather than an index.
+
+10. **No project state, no setting change, no error code, no index.** `projects`
+    keeps its four columns and the state machine keeps D-041's two states plus
+    archival; the setting keeps its column and its default off
+    (`project_creation_requires_approval`, §16.37, D-070); every refusal reuses a
+    code that already exists — `403 FORBIDDEN`, `409 INVALID_TRANSITION`, `404
+    NOT_FOUND`; and no index is added, because the queue is one filtered read of
+    a small table, the kind §16.36 rule 11 leaves out until it is measured.
+
+11. **A resolved request is part of the record.** Nothing deletes it: D-072's
+    window covers resolved assignment requests and no other class, and this
+    decision adds none, so an approved, rejected, withdrawn or cancelled request
+    lives as long as the organisation's record does. It is the only place that
+    says who asked for a project nobody approved.
+
+**Worked cases.**
+
+| Case | Result |
+|---|---|
+| Maya files a creation request while the setting is on | `201` with a `pending` request; no project exists, so there is nothing to assign, schedule against or report on, and no administrator's inbox changes |
+| Nadia approves it | The project is written `active`; Maya holds a grant on it with `granted_by` Nadia; she receives one `PROJECT_CREATION_APPROVED`; the trail holds `approved` on the request and `created` on the project under one `requestId` |
+| Nadia rejects it with a reason | No project is ever written; Maya receives one `PROJECT_CREATION_REJECTED` carrying the reason, and the trail holds `rejected` with it |
+| Maya withdraws it, then calls withdrawal again | The first answers `200` with `withdrawn`; the second `200` with the same row and no write |
+| Two administrators approve one request at once | One writes; the other finds it no longer `pending` and gets `409 INVALID_TRANSITION` |
+| Nadia turns the setting off with Maya's request pending | The request stays pending and is still decidable; the next `POST /v1/projects` from a volunteer creates directly (D-088 rule 3) |
+| Maya's membership is removed with her request pending | D-086's transaction cancels it, `decided_by` the administrator; she receives nothing, because she can no longer sign in |
+| An administrator files a creation request | `403 FORBIDDEN`: an administrator creates directly, with no grant and no queue |
+| A volunteer calls `POST /v1/projects` while the setting is on | `403 FORBIDDEN` with `details.setting`, and the message names the request route |
+| An administrator creates a project while the setting is on | Born `active` with no coordinator grant; no request is written |
+| A volunteer files a creation request while the setting is off | `403 FORBIDDEN` naming the setting: creation is direct in this organisation |
+
+**Considered and rejected:**
+
+- **A `pending` row in `projects` — the option §4.1's paragraph described.** It
+  needs a state column the table has never carried, every project read learns a
+  third state, every assignment and entry rule gains a clause for a project that
+  exists but may not be used, and the client renders an object whose only purpose
+  is to wait. A request table says the same thing without teaching every other
+  rule about a half-project.
+- **Making the setting only restrict creation to administrators.** No queue to
+  design, but then the setting says what the role already says, and an
+  organisation cannot let its volunteers propose a project at all.
+- **Withdrawing the setting.** A second signature before a project exists is
+  exactly what an organisation preparing for a funder's audit asks for, and it is
+  the only thing the setting does.
+- **`202 Accepted` from `POST /v1/projects` when approval is required.** One route
+  would answer with a project or with a request depending on a setting, which is
+  the overloaded payload D-055's "every mutation returns the changed resource in
+  its read shape" cannot describe.
+- **Notifying every administrator when a request arrives.** It needs a third type,
+  and the recipient set would be the instance rather than a roster; a pending
+  membership is not announced either, and D-068's mailbox is a list of things
+  done to you.
+- **Reusing `assignment_requests` with a kind of `create`.** A request about an
+  object that does not exist is not a request about one that does; the two would
+  share a table and nothing else.
+- **Auto-approving pending requests when the setting goes off.** D-088 rule 3
+  already refuses that for every queue, and it would let a settings change create
+  projects nobody decided.
+
+**Accepted consequences:**
+
+- A volunteer's project waits on an administrator's attention with no badge
+  counting it: `GET /v1/me/counts` returns three integers (D-076) and a fourth
+  counter is a decision of its own.
+- The grant's `granted_by` is the approving administrator, not the requester, so
+  "who made this person a coordinator?" answers with the person who said yes,
+  while the request row carries who asked.
+- One approval writes two audit rows, so the project's `created` row and the
+  request's `approved` row are both findable, and the shared `requestId` joins
+  them.
+- An organisation that never turns the setting on never writes a request, and one
+  that turns it off keeps a queue it must drain by decision or withdrawal.
+- §4.1 loses its pending-project paragraph. The requirement it recorded is kept
+  and moved onto an object that can hold it.
+
+**Left open:** whether the pending queue earns a count in `GET /v1/me/counts` —
+a fourth counter, which D-076 reserved as a decision of its own; whether a
+creation request may name its first activities, which today it cannot, because a
+project has a name and activities are added once it exists; and nothing else
+contract-shaped.
+
+**Resolves and amends.** It settles the question §16.55's left-open list named
+and spends the condition D-088 rule 6 wrote, so the setting has an object behind
+it. It supersedes §4.1's "Project-creation approval" paragraph and the
+accepted-cost bullet that read "Creation approval adds a project state" — the
+project keeps its two states; amends §16.53 rule 5 with the fifth record; adds
+`project_creation_request` as D-067's ninth entity type (§16.34 rule 2, §16.37);
+adds two types to §16.35 rule 3's vocabulary, so D-068's count moves from eleven
+to thirteen, and one member to the notification read shape; adds a table to
+§16.37 and no index to §16.36; and records itself in the §12 register. It adds no
+setting, no status beyond the five, and no error code — §16.34's twenty actions and §16.36's inventory stand.
 
 ------------------------------------------------------------------------
 # 17. Decision backlog: gaps not yet raised
