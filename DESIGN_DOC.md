@@ -530,9 +530,12 @@ coordinator approval, chosen by an organisation setting, with a pending
 departure request that "does not end the assignment" — is **withdrawn**,
 not deferred. §16.56 records why, and what stands in its place.
 
-A departure notifies nobody: the actor is the volunteer, and D-068 rule 4
-excludes the actor from their own act's notifications. A removal raises
-`ASSIGNMENT_ENDED` to the person removed.
+A departure is announced to the project's coordinators: one `ASSIGNMENT_ENDED`
+row for each active grant on the project, written in the departure's own
+transaction with the recipients resolved at that instant (D-068 rules 2 and
+4). The volunteer's own act notifies nobody else — D-068 rule 4 excludes the
+actor, so a volunteer who also coordinates the project they are leaving is not
+told about it. A removal raises `ASSIGNMENT_ENDED` to the person removed.
 
 ### 5.5 Historical time after departure
 
@@ -1320,7 +1323,7 @@ release that speaks the successor, announced in `Deprecation` and `Sunset` heade
 `Hourly-API-Version` on every response and before a credential is spent, and afterwards
 answering `410 API_VERSION_RETIRED` with the supported versions on every path before
 authentication; a client keeps its offline queue across the update, and one code keeps
-one meaning across versions (§16.50). **D-089** — leaving and removal: a volunteer ends their own assignment at once at `POST /v1/assignments/{id}/departure`, with no approval mode, no organisation setting and no departure request — §5.4's two-mode requirement is withdrawn rather than built — while removing someone is a separate act at `POST /v1/assignments/{id}/removal`, by an administrator or a coordinator holding an active grant on the project, raising the existing `ASSIGNMENT_ENDED` to the person removed; both write D-084's `ended_at`, `ends_on` and `ended_by`, the first write wins and a second call answers `200` with the row as it stands, a departure notifies nobody because its actor is the volunteer, and no table, column, index, setting, error code or notification type is added (§16.56). **D-088** — a policy change and the work in flight: a setting is either a submission policy, which governs work by the instant the server accepts it, or an act-time permission, read when someone acts — and a change never converts what is already pending: turning assignment approval off does not auto-approve requests, turning it on neither cancels them nor back-fills requests for existing assignments, a pending entry keeps its handling, and a pending membership or access request stays an administrator's decision; the volunteer's escape from a queue nobody needs is to withdraw and join directly, and act-time switches like the coordinator edit switch apply to the next act only; a settings change is one administrator's audited act, effective on acceptance, with `organisation` joining D-067's entity types as the eighth so the row has an entity to name; no policy is copied onto rows, because `approvalStatus`, a request's existence and a membership's `pending` status already record how each entered (§16.55). **D-087** — the profile: two fields, `displayName` and `email`, and only two — §16.37's single `display_name` supersedes §3.4's first/last proposal, which no table ever carried — edited by their owner at `PATCH /v1/me`, because nothing verifies an address and an administrator able to rewrite one could move another person's sign-in door with no check on either side; an address change is a fresh claim refused as `409 EMAIL_IN_USE` when a live account holds it and released the moment it is replaced, with sessions surviving because a session names the user and never the address; a rename relabels reports because `memberName` is the current name rather than a copy; one `updated` audit row, no notification, no version and last write wins; and a coordinator-facing directory carries `id` and `displayName` without the address (§16.54). **D-086** — the removal act: `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership rather than a `204` because the row survives, idempotent by outcome so a lost response is not retried for ever, `409 LAST_ADMINISTRATOR` when the act would leave no active administrator (the count rather than the actor, including one performed on oneself), and one transaction that ends the membership, every open coordinator grant, every active assignment with D-084's columns and every pending assignment request with D-085's `cancelled` — assignments being the record the earlier effects had left out, which would otherwise have kept a removed person's dates eligible and revived them on a rejoin; sessions stop through D-056's per-request check rather than a write, no notification is written because the recipient can no longer authenticate, and one `revoked` row against the user is the record (§16.53). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
+one meaning across versions (§16.50). **D-089** — leaving and removal: a volunteer ends their own assignment at once at `POST /v1/assignments/{id}/departure`, with no approval mode, no organisation setting and no departure request — §5.4's two-mode requirement is withdrawn rather than built — while removing someone is a separate act at `POST /v1/assignments/{id}/removal`, by an administrator or a coordinator holding an active grant on the project, raising the existing `ASSIGNMENT_ENDED` to the person removed; both write D-084's `ended_at`, `ends_on` and `ended_by`, the first write wins and a second call answers `200` with the row as it stands, a departure writes one `ASSIGNMENT_ENDED` row per coordinator holding an active grant on the project at the instant of the write, with the actor excluded from their own act's notifications and an administrator without a grant not a recipient, while a removal raises the same type to the person removed; no table, column, index, setting, error code or notification type is added (§16.56). **D-088** — a policy change and the work in flight: a setting is either a submission policy, which governs work by the instant the server accepts it, or an act-time permission, read when someone acts — and a change never converts what is already pending: turning assignment approval off does not auto-approve requests, turning it on neither cancels them nor back-fills requests for existing assignments, a pending entry keeps its handling, and a pending membership or access request stays an administrator's decision; the volunteer's escape from a queue nobody needs is to withdraw and join directly, and act-time switches like the coordinator edit switch apply to the next act only; a settings change is one administrator's audited act, effective on acceptance, with `organisation` joining D-067's entity types as the eighth so the row has an entity to name; no policy is copied onto rows, because `approvalStatus`, a request's existence and a membership's `pending` status already record how each entered (§16.55). **D-087** — the profile: two fields, `displayName` and `email`, and only two — §16.37's single `display_name` supersedes §3.4's first/last proposal, which no table ever carried — edited by their owner at `PATCH /v1/me`, because nothing verifies an address and an administrator able to rewrite one could move another person's sign-in door with no check on either side; an address change is a fresh claim refused as `409 EMAIL_IN_USE` when a live account holds it and released the moment it is replaced, with sessions surviving because a session names the user and never the address; a rename relabels reports because `memberName` is the current name rather than a copy; one `updated` audit row, no notification, no version and last write wins; and a coordinator-facing directory carries `id` and `displayName` without the address (§16.54). **D-086** — the removal act: `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership rather than a `204` because the row survives, idempotent by outcome so a lost response is not retried for ever, `409 LAST_ADMINISTRATOR` when the act would leave no active administrator (the count rather than the actor, including one performed on oneself), and one transaction that ends the membership, every open coordinator grant, every active assignment with D-084's columns and every pending assignment request with D-085's `cancelled` — assignments being the record the earlier effects had left out, which would otherwise have kept a removed person's dates eligible and revived them on a rejoin; sessions stop through D-056's per-request check rather than a write, no notification is written because the recipient can no longer authenticate, and one `revoked` row against the user is the record (§16.53). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
 section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until decided. The **D-032** row above is now answered: see D-041. This register should be reconciled with §§15–16 when the document is next consolidated. **Amended 28 November 2026 (D-078, §16.45):** D-004 is superseded — there is no self-registration — **and amended again 28 November 2026 (D-079, §16.46):** it exists in one shape, behind a join ticket, creating a pending membership and a session that reaches nothing — and D-005's credential is settled as an administrator-issued enrolment grant, so both rows read as history.
 
 ## 13. Outstanding decisions and recommended order
@@ -11423,6 +11426,13 @@ without approval; removing them is a separate act performed by someone with
 management authority over the project; nothing is stored to make either one a
 request.**
 
+**Amended 30 November 2026 (§16.56, D-089):** a departure is not silent. The
+owner has settled that it notifies the project's coordinator, so rule 6 now
+writes one `ASSIGNMENT_ENDED` row per active grant holder on the project, and
+the accepted consequence reading "a coordinator finds out when the roster
+changes" is superseded. The type is reused rather than added, and the
+no-schema, no-setting, no-code half of the decision is unchanged.
+
 **Rules.**
 
 1. **The two-mode requirement is withdrawn, not deferred.** There is no
@@ -11465,12 +11475,20 @@ request.**
    membership ending to act on. The assignment's `ended_at` and `ended_by` plus the
    audit row are the whole record of who ended it and when.
 
-6. **A departure notifies nobody; a removal notifies the person removed.** D-068
-   rule 4 excludes the actor, so the volunteer's own act produces no row — the
-   project's roster is where a coordinator sees it. Removal raises the existing
-   `ASSIGNMENT_ENDED`. D-068's eleven types stand, and §5.4's "the relevant
-   coordinator may be notified" is not carried over: it was a suggestion, and the
-   route that would make it a rule would be a notification decision of its own.
+6. **A departure tells the project's coordinators; a removal tells the person
+   removed.** D-068 rule 2 writes a notification inside the act's own
+   transaction, one row per recipient, with the recipient set resolved at the
+   write's instant, so a departure inserts an `ASSIGNMENT_ENDED` row for each
+   active grant on the assignment's project — the people who have to re-plan the
+   shift — and none for a grant that started a minute later or ended a minute
+   earlier. D-068 rule 4 still excludes the actor, so a volunteer who coordinates
+   the project they are leaving is not told about their own act; an administrator
+   with no grant on that project is not a recipient either, because the
+   notification names the project's roster and an administrator's view of it is
+   the roster itself. No active coordinator means no row. Removal raises the same
+   type to the person removed. D-068's eleven types stand — this reuses
+   `ASSIGNMENT_ENDED` rather than adding a type — and §5.4's "the relevant
+   coordinator may be notified" is now a rule instead of a suggestion.
 
 7. **Departure ends the volunteer assignment and nothing else.** A coordinator
    grant on the same project is a separate record ended by its own act (§2.4,
@@ -11489,7 +11507,9 @@ request.**
 
 | Case | Result |
 |---|---|
-| A volunteer leaves halfway through a shift | The assignment ends at that instant; a timestamped entry ending after it is `409 DATE_NOT_ELIGIBLE`, and a duration-only entry for that date is still accepted (D-084 rule 7) |
+| A volunteer leaves halfway through a shift | The assignment ends at that instant and each active coordinator on the project gets one `ASSIGNMENT_ENDED`; a timestamped entry ending after it is `409 DATE_NOT_ELIGIBLE`, and a duration-only entry for that date is still accepted (D-084 rule 7) |
+| The project's only coordinator leaves | The assignment ends and no notification is written: the actor is excluded, and there is no other grant holder to tell |
+| An administrator with no grant on the project | Is not told; the row is the roster's, and the notification set is the project's active grants |
 | A coordinator removes a volunteer | The same three columns, `ended_by` the coordinator, and `ASSIGNMENT_ENDED` in the volunteer's inbox |
 | The volunteer calls the removal route | `404 NOT_FOUND` unless they hold a grant on that project, in which case removal is theirs to perform |
 | Two coordinators remove one assignment at once | One writes; the other answers `200` with the row and the first actor's `ended_by` |
@@ -11515,8 +11535,9 @@ request.**
 
 **Accepted consequences:**
 
-- An organisation cannot require notice before a volunteer leaves; a coordinator
-  finds out when the roster changes. That is the trade the owner chose.
+- An organisation cannot require notice before a volunteer leaves; the coordinator
+  learns of it from the notification the act writes, which lands as soon as the act
+  does. That is the trade the owner chose.
 - §5.4 loses a confirmed requirement. It is recorded as withdrawn rather than
   quietly dropped, and the replacement sentence is the whole of it.
 - Two routes where a reader might expect one, because the actors differ; the
@@ -11535,6 +11556,13 @@ pending-request sentence; amends §16.51 rule 3's forward reference to an approv
 that no longer exists, and with it the approval-lag consequence, which cannot
 arise; leaves §16.4, §16.34, §16.36, §16.37 and D-068's counts untouched; and
 records itself in the §12 register.
+
+**Amended 30 November 2026 (§16.56, D-089):** the owner has settled that a
+departure notifies the project's coordinator. Rule 6 writes one
+`ASSIGNMENT_ENDED` row per active grant holder at the act's instant, the type
+being reused so D-068's eleven stand; the schema, the settings and the code list
+are still untouched, and the superseded consequence and worked case are amended
+in place.
 
 ------------------------------------------------------------------------
 # 17. Decision backlog: gaps not yet raised

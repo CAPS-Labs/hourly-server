@@ -71,8 +71,8 @@ is authoritative.
   plus the organisation-zone dates they fell on, written once: a timestamped entry must
   end by the boundary instant (within D-057's five-minute tolerance) and a duration-only
   entry may use the whole boundary date (D-084). A volunteer leaves at once by their
-  own act, with no approval mode; removing someone is a separate act with its own
-  authority (D-089).
+  own act, with no approval mode, and the project's active coordinators are told;
+  removing someone is a separate act with its own authority (D-089).
 - **No server-side timer.** The MVP has no timer resource or route; timing is a
   device-side stopwatch whose output is a pre-filled manual entry (D-048).
 - **An entry** carries a client-generated UUID, an integer `version`, either
