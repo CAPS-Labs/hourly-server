@@ -17,9 +17,9 @@ reviews them according to the organisation's policy.
 ## Status: design phase
 
 There is no application code yet — no `src/` directory, no routes, no database
-schema in the repo. `DESIGN_DOC.md` (≈11,800 lines) is the project's only source of
+schema in the repo. `DESIGN_DOC.md` (≈12,000 lines) is the project's only source of
 truth: a living decision record, not a finished API specification. It holds
-decisions D-001–D-091, the outstanding-decisions list maintained at the head of
+decisions D-001–D-092, the outstanding-decisions list maintained at the head of
 §16, and a backlog of gaps never yet raised as B1–B20 in §17.
 
 Read the design doc before writing any code. Most of what follows is a summary of
@@ -150,7 +150,9 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
   profile — two fields, edited by their owner at `PATCH /v1/me` — D-087, and
   project-creation approval, whose request table replaces the pending project the
   record once described, D-090; the fourth badge, an administrator-only count of
-  pending project-creation requests, absent while the setting is off, is D-091.
+  pending project-creation requests, absent while the setting is off, is D-091;
+  and the last coordinator of a project, whose removal is refused by a count
+  rather than confirmed by a client, is D-092.
 - **Item 31's other half**: the `/v1` compatibility and deprecation policy is decided
   (D-083), but security controls, deployment, backups and monitoring are still open — they
   are flagged `Launch`, so they gate real data rather than the contract.
@@ -159,4 +161,4 @@ export at `GET /v1/me/export` (D-052), and caller-scoped badge counts at
 
 ---
 
-Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-091. No code has been reviewed against this summary.
+Written by Buffy (the Codebuff coding agent) from `DESIGN_DOC.md` at D-092. No code has been reviewed against this summary.
