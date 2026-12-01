@@ -230,8 +230,10 @@ days out the app offers **Renew this phone**: it issues a grant for its own
 membership (3.4), redeems it at the ordinary enrolment screen, and ends the
 session it replaced (6.2), so the device list shows one row and the person has a
 fresh 400 days without ever being signed out. The idle limit gets a banner once
-`lastRefreshedAt` is 150 days old, and nothing more: an app that is not opened
-cannot warn anyone, and there is no push channel to open it with.
+the session has been idle for thirty days less than `idleTimeoutDays` — 150 days at
+the default, and the right number on an instance that shortened it — and nothing
+more: an app that is not opened cannot warn anyone, and there is no push channel to
+open it with.
 
 5.6 **No screen ends a session on a `401`.** A `401` means the access token
 expired far more often than it means the session is gone: the token lives 30
@@ -664,3 +666,23 @@ suite:
     that tapped last is the one that can complete.
 39. Kill the app while waiting and relaunch it: the waiting state returns rather
     than a blank form, and the poll resumes.
+40. Let an access token expire with the roll open, then approve a row: the app
+    refreshes once and the approval lands, with no error and no re-enrolment
+    (5.6). Then end that session from another device and approve again: the refresh
+    is refused, the app signs out once, names the rows it left undecided, and never
+    resends the write (5.6, 7.12).
+41. Cut the network while a refresh is in flight and restore it inside two
+    minutes: the app retries the same refresh token at once, the answer is `200`
+    with `Idempotency-Replay: true` and the same pair, and the device list still
+    shows that session alive (§16.23 rule 6). Repeat with the retry arriving after
+    two minutes: the app sends nothing at all, so the session is not revoked by a
+    reuse, and the person is shown the enrolment screen (5.2).
+42. Kill the app the instant a refresh answers, then relaunch: the new pair is
+    present, no request carries the old token, and the device list shows one
+    session rather than two (5.2).
+43. Shorten both limits before enrolling — say 120 days absolute and 90 idle — and
+    confirm the app shows those numbers rather than 400 and 180: the renewal offer
+    appears thirty days before the absolute deadline (day 90), the idle banner at
+    thirty days before the idle deadline (60 days without a refresh), and after
+    renewing the device list shows one session with a fresh expiry and the person
+    was never signed out (5.5, 3.4).
