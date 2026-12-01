@@ -70,9 +70,11 @@ something a person would recognise in a device list — "Pixel 8 — Dee", not a
 opaque identifier.
 
 2.4 A `401` from the enrolment route shows one message covering every cause
-(spent, expired, unknown): "That code cannot be used. Ask your coordinator for a
-new one." The app must not attempt to distinguish the causes, because the server
-does not.
+(spent, expired, unknown): "That code cannot be used. Ask an administrator of
+this organisation for a new one." The app must not attempt to distinguish the
+causes, because the server does not, and it must not name a coordinator
+specifically: in a one-person organisation the person holding the phone is the
+only administrator, and their way out is 2.7 rather than a colleague.
 
 2.5 A failure that is not a `401` (no network, timeout, `5xx`) is an **unknown**
 outcome, not an unspent grant: the server may have committed the redemption and
@@ -101,6 +103,18 @@ the loss as an attack on the person.
 
 2.6 A `429` is shown as "Too many attempts; wait and try again", with the
 `Retry-After` delay respected.
+
+2.7 **The last administrator is never stranded.** A sole administrator who loses
+their session — signed out, a new phone, a reinstall, the 400-day limit — has no
+one who can issue them a grant, because every route that mints one needs a
+session. The way out is the instance's shell: whoever installed the server runs
+`hourly enrol grant <address>` and hands over the twelve characters (§16.45
+rule 9). The app implements none of this and shows no button for it: a signed-out
+device cannot know whether the organisation has one administrator, and a control
+implying an unauthenticated recovery would be a lie. What the app owes the person
+is the sentence, in its help text and on the enrolment screen: *if you are the
+only administrator of this organisation, whoever installed this server can issue
+you a code.*
 
 ## C3 — The QR the app draws
 
