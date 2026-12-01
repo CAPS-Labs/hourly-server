@@ -144,6 +144,11 @@ indistinguishable, and the person holding the wrong one has nothing to compare.
 screen states the 48-hour life and that the code is single use, as C3.3 requires
 of an administrator's grant.
 
+The same route is **Renew this phone** (5.5): the device redeems its own grant
+at the ordinary enrolment screen and, on success, ends the session it replaced
+(6.2). Redeeming on the device that issued the grant is not a second device, and
+must not leave two rows for one phone.
+
 3.5 The new device redeems it at the ordinary enrolment screen (C2) and needs no
 new flow of its own.
 
@@ -158,9 +163,11 @@ administrator's personal grant (7.14).
 
 ## C4 — Token storage
 
-4.1 iOS: Keychain item with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, under
-a dedicated service and account. Never `UserDefaults`, never a file, never a log
-line, never a crash report.
+4.1 iOS: Keychain item with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`,
+under a dedicated service and account. Never `UserDefaults`, never a file, never
+a log line, never a crash report. `AfterFirstUnlock` and not `WhenUnlocked`,
+because a refresh fired on a background wake cannot read a `WhenUnlocked` item;
+`ThisDeviceOnly` is what keeps the token out of backups and off a restored phone.
 
 4.2 Android: Keystore-backed storage (an authentication-required Keystore key
 wrapping the token, or the platform's encrypted preferences).
@@ -180,6 +187,12 @@ previous person's session.
 state, never a half-authenticated one. A `401` on the first refresh after restore
 clears storage and shows the enrolment screen.
 
+An **unreadable** keystore is not that case: a failed read — the phone is before
+its first unlock, or the item is momentarily inaccessible — is retried, never
+treated as an empty store. Only a `401` from refresh clears storage (5.6), and a
+read error is not a `401`; without that distinction, a background wake signs a
+person out.
+
 ## C5 — Sessions
 
 5.1 The session response is handled by the same token pipeline as a refresh.
@@ -189,14 +202,45 @@ There is one code path for "tokens arrived", not two.
 several. Rotation is single use, and a replay of a spent token inside the
 server's grace window returns the same pair rather than ending the session.
 
+**A refresh whose answer is lost is retried, not abandoned.** The server has
+spent the old token and keeps its pair for 120 seconds (§16.23 rule 6); a client
+that gives up, or that waits for the next foreground, arrives after the window,
+and its honest retry is then read as theft — the session is revoked and every
+token descended from it dies. So on a transport failure, a timeout or a `5xx`
+from `POST /v1/auth/refresh`, retry the **same** refresh token at once and keep
+retrying inside those 120 seconds, exactly as 2.5 requires of an enrolment code.
+Write the rotated pair in one atomic keystore update — new refresh token and new
+access token together — before anything else uses it, so a crash between two
+writes cannot leave half a pair. Outside the window, do not retry at all: the
+answer would be the `401` that also ends the session, and 5.6 then applies.
+
 5.3 Refresh on foreground, not on a timer.
 
 5.4 A `401` during sync pauses the queue and preserves it (§7.1). Nothing queued
 is discarded because a session ended.
 
 5.5 The app shows the idle and absolute limits where a person would look for
-them, and warns before re-enrolment is needed — the absolute limit is 400 days
-and is not extended by use.
+them, and warns before re-enrolment is needed. It reads both from the token
+response (`idleTimeoutDays`, `absoluteTimeoutDays`) rather than assuming the
+defaults, because an instance may shorten either (§16.23 rule 5) and a hard-coded
+400 would warn at the wrong moment.
+
+**The absolute limit is the one sign-out that can be made deliberate.** At 30
+days out the app offers **Renew this phone**: it issues a grant for its own
+membership (3.4), redeems it at the ordinary enrolment screen, and ends the
+session it replaced (6.2), so the device list shows one row and the person has a
+fresh 400 days without ever being signed out. The idle limit gets a banner once
+`lastRefreshedAt` is 150 days old, and nothing more: an app that is not opened
+cannot warn anyone, and there is no push channel to open it with.
+
+5.6 **No screen ends a session on a `401`.** A `401` means the access token
+expired far more often than it means the session is gone: the token lives 30
+minutes (§16.23 rule 3). The app refreshes once (5.2), replays the failed call
+once, and only a refresh the server refuses ends the session — then it signs out
+and says which queued work was left undone. This is one rule for every screen
+rather than a reading each error table may invent; 7.12's `401` row is an
+instance of it, not the statement of it. A screen that signs out on the first
+`401` signs a working administrator out several times a day.
 
 ## C6 — Device list
 
