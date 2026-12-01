@@ -443,7 +443,9 @@ the app cannot know in advance — the same constraint that rules out passkeys.
 ## C9 — Joining a room
 
 9.1 Three screens: **Join** (organisation name, host and expiry, read from
-`GET /v1/join-tickets/{id}`), **Register** (display name, email, device label),
+`GET /v1/join-tickets/{code}` — the code from the scanned payload, which is the
+only identifier a fresh device holds; there is no ticket id to find), **Register**
+(display name, email, device label),
 and **Waiting** (organisation name, the person's own name, and who they are
 waiting for).
 
@@ -586,7 +588,9 @@ suite:
 10. Issue a grant as an administrator, cancel it, and confirm redemption now
     fails with the same `401`.
 11. From a fresh install, scan a join QR, register, and land on the Waiting
-    screen rather than the app. Before approval, every business route must answer
+    screen rather than the app: the Join screen resolves the door from the scanned
+    code alone, with no ticket id available to the app, and shows the organisation
+    and host before the form. Before approval, every business route must answer
     `403 MEMBERSHIP_PENDING`, and the app must render that as 9.8's waiting state —
     no error, no Join screen, no cleared tokens — surviving a relaunch.
 12. Approve the membership from the administrator's device, and confirm the

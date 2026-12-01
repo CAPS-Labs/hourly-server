@@ -4169,10 +4169,15 @@ Each of those is a different failure of the same design, and each is cheap to pr
 
 **Rules.**
 
-1. **One credential type, one header.** Every route except `POST /v1/auth/enrol`, `POST /v1/auth/refresh`, `POST /v1/auth/join`, `GET /v1/join-tickets/{id}`, `POST /v1/auth/sign-in`, `POST /v1/auth/access-requests`, `GET /v1/auth/access-requests/{id}`, `POST /v1/auth/access-requests/{id}/register` and `POST /v1/auth/access-requests/{id}/session` requires `Authorization: Bearer <access token>`. No route accepts a token in a query parameter, a body field or a cookie. The nine unauthenticated routes are the ones that mint a token, or that carry a request to the point where one may be minted, or that serve the form which mints one: someone with no account cannot present a token in order to be admitted, and the join-ticket read answers with an organisation's name, its host and an expiry, so a registration screen can say where it is registering before an address is typed. That is the whole of the exception, so there is no third case to remember — including the session routes themselves, which are refreshed and then called like any other. **Amended 28 November 2026 (D-078, §16.45):** `POST /v1/auth/sign-in` is replaced by `POST /v1/auth/enrol`; the count stays two. **Amended 28 November 2026 (D-079, §16.46):**
+1. **One credential type, one header.** Every route except `POST /v1/auth/enrol`, `POST /v1/auth/refresh`, `POST /v1/auth/join`, `GET /v1/join-tickets/{code}`, `POST /v1/auth/sign-in`, `POST /v1/auth/access-requests`, `GET /v1/auth/access-requests/{id}`, `POST /v1/auth/access-requests/{id}/register` and `POST /v1/auth/access-requests/{id}/session` requires `Authorization: Bearer <access token>`. No route accepts a token in a query parameter, a body field or a cookie. The nine unauthenticated routes are the ones that mint a token, or that carry a request to the point where one may be minted, or that serve the form which mints one: someone with no account cannot present a token in order to be admitted, and the join-ticket read answers with an organisation's name, its host and an expiry, so a registration screen can say where it is registering before an address is typed. That is the whole of the exception, so there is no third case to remember — including the session routes themselves, which are refreshed and then called like any other. **Amended 28 November 2026 (D-078, §16.45):** `POST /v1/auth/sign-in` is replaced by `POST /v1/auth/enrol`; the count stays two. **Amended 28 November 2026 (D-079, §16.46):**
 the join-ticket pair joins them and the count is four; the read is the only
 unauthenticated route that returns a body which is neither a token nor an error,
-and it returns no personal data. **Amended 28 November 2026 (D-080, §16.47):** the
+and it returns no personal data. **Amended 1 December 2026 (§16.46):** that read is
+addressed by the ticket's **code** — `GET /v1/join-tickets/{code}` — because the
+code is the only identifier the artifact a stranger holds carries, while the
+administrator's revoke keeps the row's `id`. Two callers holding different keys is
+the point, not an inconsistency: the person holding a slide can resolve the door
+and nothing else, and the authenticated caller who owns the row uses the `id`. **Amended 28 November 2026 (D-080, §16.47):** the
 sign-in pair joins them and the count is six — the create route and the one that
 collects an approved session. **Amended 28 November 2026 (D-082, §16.49):** the
 entry screen adds a third way in and the count is nine. `POST
@@ -9574,7 +9579,12 @@ the attestation the paper sign-in sheet has always used.
    holding and never has to ask a server to find out. Twelve Crockford
    characters, HMAC-SHA256 with the same pepper, unique on `code_hash`; the
    alphabet, the normalisation and the validation path are §16.45 rule 2's,
-   unchanged, because a second code format would be a second set of mistakes.
+   unchanged, because a second code format would be a second set of mistakes. The
+   payload carries no row `id`, so the unauthenticated read is addressed by this
+   code — `GET /v1/join-tickets/{code}`, answering the organisation's name, the
+   host and the expiry — and the artifact is therefore sufficient on its own: a
+   device that has just scanned can say where it is registering before an address
+   is typed (§16.23 rule 1, CLIENT_REQS 9.1 and 9.3).
 
 4. **Registration is one transaction, and it writes three rows.** Unauthenticated
    `POST /v1/auth/join` takes `{ticket, displayName, email, deviceLabel}`. It is a
@@ -9706,7 +9716,7 @@ Content-Type: application/json
 ```
 
 ```http
-GET /v1/join-tickets/{id} HTTP/1.1
+GET /v1/join-tickets/K7M2-QX4B-9RTD HTTP/1.1
 
 { "organisation": "Riverside Food Bank", "host": "pantry.example",
   "expiresAt": "2026-11-28T20:30:00Z" }
