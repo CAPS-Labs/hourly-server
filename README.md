@@ -106,9 +106,9 @@ is authoritative.
   `200`, and deletion is the only `204`. No mutation returns counts (D-055).
 - **Concurrency**: optimistic on `version`; a stale write gets `409` with `current`
   and `changedFields` and is re-applied by hand (D-049, D-061).
-- **Auth**: no password. An administrator issues a single-use enrolment grant — twelve
+- **Auth**: no password. An administrator issues a single-use enrollment grant — twelve
   Crockford characters or a QR, 48 hours, five attempts — redeemed once per device at
-  `POST /v1/auth/enrol`; a join ticket at the room and an administrator-approved rejoin
+  `POST /v1/auth/enroll`; a join ticket at the room and an administrator-approved rejoin
   are the other ways in (D-078–D-081). The session is a 30-minute access token over a
   single-use rotating refresh token with a 120-second replay grace, 180-day idle /
   400-day absolute limits, and revocation that lands on the next request (D-056, D-078).

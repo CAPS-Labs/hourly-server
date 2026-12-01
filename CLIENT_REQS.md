@@ -1,4 +1,4 @@
-# Client requirements — enrolment and sessions
+# Client requirements — enrollment and sessions
 
 **Status:** 28 November 2026. Derived from D-078 (§16.45), D-079 (§16.46), D-080 (§16.47) and the session
 model D-056 (§16.23). These are requirements on the native mobile app, which is the
@@ -23,7 +23,7 @@ is contacted.
 ## C1 — First run: address
 
 1.1 The app ships with no server address and no directory of servers. The
-address comes from the enrolment QR, or is typed by the person.
+address comes from the enrollment QR, or is typed by the person.
 
 1.2 Before any credential is sent the app **displays the host** it is about to
 contact and requires an explicit confirmation. This is §16.17's rule and it is
@@ -36,11 +36,11 @@ authentication failure.
 1.4 HTTPS only, with a single `http://localhost` exception for development. The
 app refuses a redirect to a different host on an authenticated request.
 
-## C2 — Enrolment
+## C2 — Enrollment
 
 2.1 Two paths, equal in standing:
 
-- **Scan.** The app's own camera reads the enrolment QR and extracts both the
+- **Scan.** The app's own camera reads the enrollment QR and extracts both the
   host and the code.
 - **Type.** Twelve characters accepted case-insensitively, with `I`/`L` read as
   `1`, `O` as `0` and `U` as `V`, hyphens and spaces ignored, paste accepted.
@@ -55,21 +55,21 @@ The name is shown twice, either side of the request. **Before** it, on the
 artifact: the issuing screen renders "Dee Okafor · pantry.example" above the code
 (§3.3), so the card, its photograph and its printout say who they are for, and a
 mislaid or shoulder-surfed one is caught by whoever reads it. **After** it, on the
-phone: once `POST /v1/auth/enrol` answers, the app calls `GET /v1/me` and its
+phone: once `POST /v1/auth/enroll` answers, the app calls `GET /v1/me` and its
 first screen reads "Signed in as Dee Okafor at pantry.example", with a sign-out
 offered on that screen for the case where the name is not the person holding the
 phone.
 
 Neither check is a proof of identity, and the second must not delay the session:
 it runs beside the queue's first load, not before it, and a failed `GET /v1/me`
-is the ordinary offline case rather than a reason to treat the enrolment as
+is the ordinary offline case rather than a reason to treat the enrollment as
 having failed.
 
-2.3 `POST /v1/auth/enrol` carries `{code, deviceLabel}`. The `deviceLabel` is
+2.3 `POST /v1/auth/enroll` carries `{code, deviceLabel}`. The `deviceLabel` is
 something a person would recognise in a device list — "Pixel 8 — Dee", not an
 opaque identifier.
 
-2.4 A `401` from the enrolment route shows one message covering every cause
+2.4 A `401` from the enrollment route shows one message covering every cause
 (spent, expired, unknown): "That code cannot be used. Ask an administrator of
 this organisation for a new one." The app must not attempt to distinguish the
 causes, because the server does not, and it must not name a coordinator
@@ -80,7 +80,7 @@ only administrator, and their way out is 2.7 rather than a colleague.
 outcome, not an unspent grant: the server may have committed the redemption and
 the reply been lost on the way back. The app keeps the code and retries it, with
 the `deviceLabel` it sent the first time. The label is generated once for the
-enrolment and reused across retries, never regenerated per request; no
+enrollment and reused across retries, never regenerated per request; no
 idempotency key is sent, because the route has none and the code is the identity
 (§16.45 rule 4).
 
@@ -88,7 +88,7 @@ A retry within 120 seconds of the server's commit answers `200 OK` with
 `Idempotency-Replay: true` and the same session and the same tokens the first
 attempt produced. **That is a success**: pass it to the ordinary token path
 (5.1), and do not treat a `200` where a `201` was expected as a failure, nor
-count a replay as a second enrolment.
+count a replay as a second enrollment.
 
 Retry at once — on the next foreground, on the network returning, or on the
 person tapping retry — because the window runs from the commit, not from the
@@ -108,11 +108,11 @@ the loss as an attack on the person.
 their session — signed out, a new phone, a reinstall, the 400-day limit — has no
 one who can issue them a grant, because every route that mints one needs a
 session. The way out is the instance's shell: whoever installed the server runs
-`hourly enrol grant <address>` and hands over the twelve characters (§16.45
+`hourly enroll grant <address>` and hands over the twelve characters (§16.45
 rule 9). The app implements none of this and shows no button for it: a signed-out
 device cannot know whether the organisation has one administrator, and a control
 implying an unauthenticated recovery would be a lie. What the app owes the person
-is the sentence, in its help text and on the enrolment screen: *if you are the
+is the sentence, in its help text and on the enrollment screen: *if you are the
 only administrator of this organisation, whoever installed this server can issue
 you a code.*
 
@@ -121,7 +121,7 @@ you a code.*
 3.1 Rendering a QR is required in two places: an administrator issuing a grant
 for someone else, and a volunteer issuing one for their own additional device.
 
-3.2 Payload: `hourly-enrol:1?host=<host>&code=<code>`. The server returns the
+3.2 Payload: `hourly-enroll:1?host=<host>&code=<code>`. The server returns the
 host and code; the app renders the image. No server-side image generation, no
 PDF, no print pipeline.
 
@@ -140,16 +140,16 @@ indistinguishable, and the person holding the wrong one has nothing to compare.
 ### Adding a device from an old one
 
 3.4 A signed-in device offers "Add another device", which calls
-`POST /v1/me/enrolment-grants` and shows the QR plus the twelve characters. The
+`POST /v1/me/enrollment-grants` and shows the QR plus the twelve characters. The
 screen states the 48-hour life and that the code is single use, as C3.3 requires
 of an administrator's grant.
 
 The same route is **Renew this phone** (5.5): the device redeems its own grant
-at the ordinary enrolment screen and, on success, ends the session it replaced
+at the ordinary enrollment screen and, on success, ends the session it replaced
 (6.2). Redeeming on the device that issued the grant is not a second device, and
 must not leave two rows for one phone.
 
-3.5 The new device redeems it at the ordinary enrolment screen (C2) and needs no
+3.5 The new device redeems it at the ordinary enrollment screen (C2) and needs no
 new flow of its own.
 
 3.6 Issuing a transfer grant does **not** end the old device's session. The screen
@@ -185,7 +185,7 @@ previous person's session.
 
 4.5 A token restored onto a device by any means must end in a clean signed-out
 state, never a half-authenticated one. A `401` on the first refresh after restore
-clears storage and shows the enrolment screen.
+clears storage and shows the enrollment screen.
 
 An **unreadable** keystore is not that case: a failed read — the phone is before
 its first unlock, or the item is momentarily inaccessible — is retried, never
@@ -208,7 +208,7 @@ that gives up, or that waits for the next foreground, arrives after the window,
 and its honest retry is then read as theft — the session is revoked and every
 token descended from it dies. So on a transport failure, a timeout or a `5xx`
 from `POST /v1/auth/refresh`, retry the **same** refresh token at once and keep
-retrying inside those 120 seconds, exactly as 2.5 requires of an enrolment code.
+retrying inside those 120 seconds, exactly as 2.5 requires of an enrollment code.
 Write the rotated pair in one atomic keystore update — new refresh token and new
 access token together — before anything else uses it, so a crash between two
 writes cannot leave half a pair. Outside the window, do not retry at all: the
@@ -220,14 +220,14 @@ answer would be the `401` that also ends the session, and 5.6 then applies.
 is discarded because a session ended.
 
 5.5 The app shows the idle and absolute limits where a person would look for
-them, and warns before re-enrolment is needed. It reads both from the token
+them, and warns before re-enrollment is needed. It reads both from the token
 response (`idleTimeoutDays`, `absoluteTimeoutDays`) rather than assuming the
 defaults, because an instance may shorten either (§16.23 rule 5) and a hard-coded
 400 would warn at the wrong moment.
 
 **The absolute limit is the one sign-out that can be made deliberate.** At 30
 days out the app offers **Renew this phone**: it issues a grant for its own
-membership (3.4), redeems it at the ordinary enrolment screen, and ends the
+membership (3.4), redeems it at the ordinary enrollment screen, and ends the
 session it replaced (6.2), so the device list shows one row and the person has a
 fresh 400 days without ever being signed out. The idle limit gets a banner once
 the session has been idle for thirty days less than `idleTimeoutDays` — 150 days at
@@ -280,7 +280,7 @@ verified: the instance never sends to an address (C10), so the app must not say
 "check your inbox". `409 EMAIL_IN_USE` keeps the old address in the field, shows
 9.5's words, and offers no retry of the same value. On success the session
 survives, because a session names the person and never the address (§16.54 rule
-4): the app must not sign out or re-enrol, and must say plainly that the new
+4): the app must not sign out or re-enroll, and must say plainly that the new
 address is now the way in at every door — the sign-in ticket, the access request
 and the join refusal all match on it.
 
@@ -307,9 +307,9 @@ and the person's name.
 7.2 List un-redeemed grants with their expiry and issuer, and cancel one.
 
 7.3 Membership approval and grant issue are one flow for a known person: an
-administrator does not approve a membership and leave someone unable to enrol.
+administrator does not approve a membership and leave someone unable to enroll.
 **Amended 28 November 2026 (D-079, §16.46):** on the room path the order is
-reversed and the person enrols first, so 7.3 is satisfied by the pending session
+reversed and the person enrolls first, so 7.3 is satisfied by the pending session
 they already hold — approval is what unlocks it, and no grant is issued.
 
 7.4 Batch issue for an intake is not built: an intake uses a join ticket and
@@ -457,7 +457,7 @@ digits, because there is no room in which to compare them (§16.49 rule 3).
 | Row | Approving it |
 |---|---|
 | **New volunteer** | Authorises the registration. No membership exists yet; the row says the person will be asked to finish signing up |
-| **Member — new device** | Issues an enrolment grant, shown at once as a QR code and twelve characters: "read this to them, or let them scan it" |
+| **Member — new device** | Issues an enrollment grant, shown at once as a QR code and twelve characters: "read this to them, or let them scan it" |
 | **Returning member — removed 14 March** | Issues a rejoin grant, presented the same way, and the row spells out what it will create: a new active membership as a volunteer unless a role is chosen |
 
 7.17 Denying asks for no reason and tells the person only what 9.22 tells them; the
@@ -474,12 +474,12 @@ actually travel, and nothing is emailed anywhere in this flow.
 ## C8 — Camera and permissions
 
 8.1 Camera permission is requested at the moment of scanning, with a sentence
-explaining that it is used only to read the enrolment code.
+explaining that it is used only to read the enrollment code.
 
 8.2 Denial, a broken camera, or an old device without a working autofocus must
 fall through to the typed path without a dead end.
 
-8.3 The store listing declares camera use for enrolment only. There is no photo
+8.3 The store listing declares camera use for enrollment only. There is no photo
 capture, no file access and no other permission added by this feature.
 
 8.4 **No deep links.** The QR is scanned inside the app. A custom URL scheme is
@@ -496,8 +496,8 @@ and **Waiting** (organisation name, the person's own name, and who they are
 waiting for).
 
 9.2 The scanner accepts both payloads and distinguishes them by scheme:
-`hourly-enrol:1` is a grant for one device, `hourly-join:1` is a door. Sending a
-join ticket to the enrolment route, or a grant to the join route, is an app bug
+`hourly-enroll:1` is a grant for one device, `hourly-join:1` is a door. Sending a
+join ticket to the enrollment route, or a grant to the join route, is an app bug
 and not a message to show.
 
 9.3 The Join screen shows the organisation name and host **before** the form
@@ -701,7 +701,7 @@ suite:
 5. Force an Android backup and restore onto a second device: the app must be
    signed out, not signed in.
 6. Delete and reinstall on iOS: the app must be signed out.
-7. Deny the camera: the typed path completes enrolment.
+7. Deny the camera: the typed path completes enrollment.
 8. Let an access token expire while offline with entries queued: after a
    successful refresh the queue drains and nothing is lost.
 9. End a session from the device list and confirm the other device is refused on
@@ -792,7 +792,7 @@ suite:
 39. Kill the app while waiting and relaunch it: the waiting state returns rather
     than a blank form, and the poll resumes.
 40. Let an access token expire with the roll open, then approve a row: the app
-    refreshes once and the approval lands, with no error and no re-enrolment
+    refreshes once and the approval lands, with no error and no re-enrollment
     (5.6). Then end that session from another device and approve again: the refresh
     is refused, the app signs out once, names the rows it left undecided, and never
     resends the write (5.6, 7.12).
@@ -801,7 +801,7 @@ suite:
     with `Idempotency-Replay: true` and the same pair, and the device list still
     shows that session alive (§16.23 rule 6). Repeat with the retry arriving after
     two minutes: the app sends nothing at all, so the session is not revoked by a
-    reuse, and the person is shown the enrolment screen (5.2).
+    reuse, and the person is shown the enrollment screen (5.2).
 42. Kill the app the instant a refresh answers, then relaunch: the new pair is
     present, no request carries the old token, and the device list shows one
     session rather than two (5.2).

@@ -152,12 +152,12 @@ explicitly confirmed here**.
 
 ------------------------------------------------------------------------
 
-## 3. Authentication, enrolment, and membership
+## 3. Authentication, enrollment, and membership
 
 ### 3.1 Authentication method
 
 **Resolved 28 November 2026 (D-078, §16.45) — there is no credential.** An
-administrator issues a single-use enrolment grant, shown as a QR code or read
+administrator issues a single-use enrollment grant, shown as a QR code or read
 aloud as twelve characters. Whoever redeems it on a device receives a session
 and never authenticates again until the device changes. Nothing is remembered,
 nothing is delivered by email, and no third party is involved.
@@ -192,7 +192,7 @@ none of the four options survives them: a password is a secret to remember;
 passwordless email needs outbound mail the record does not have (§15) and is
 the one channel NIST prohibits for authentication; an external provider and a
 managed service are third parties. The chosen alternative is an
-administrator-issued enrolment grant.
+administrator-issued enrollment grant.
 
 Future comparison should consider: - Implementation complexity and
 security responsibility. - Ongoing service and infrastructure costs. -
@@ -229,7 +229,7 @@ at a door, and a room code is what makes the queue cheap.
 original decision — that users may self-register, after which an organization
 administrator approves or rejects their membership — no longer holds. **An
 account is created by an administrator, and the person receives a single-use
-enrolment grant (§16.45). There is no route by which anyone creates their own
+enrollment grant (§16.45). There is no route by which anyone creates their own
 account**, and membership approval and the issue of that grant are one act, so
 a pending membership never coexists with a session.
 
@@ -241,7 +241,7 @@ activates the person's organization access under an assigned role.~~
 
 **Superseded 28 November 2026 (D-078, §16.45).** Steps 1–4 describe a flow
 that did not exist between D-078 and D-079. In its place: the administrator creates the account and
-approves the membership, then issues an enrolment grant; the person redeems it
+approves the membership, then issues an enrollment grant; the person redeems it
 on their device, which mints the session. There is no email verification step,
 because the address is never a delivery channel. The precise point at which
 the account is created is now fixed — at the administrator's act, before the
@@ -269,8 +269,8 @@ first serves. It writes the organisation row, one user and one active
 exists, and leaves no audit row because an installation has no authenticated
 caller. It creates no credential. **Amended 28 November 2026 (D-078, §16.45):** the
 credential for the administrator that command creates comes from a second
-console command, `hourly enrol grant <email>`, run from the same shell; an
-enrolment grant is never created by installation, so a fresh instance holds no
+console command, `hourly enroll grant <email>`, run from the same shell; an
+enrollment grant is never created by installation, so a fresh instance holds no
 credential until someone who already has shell access asks for one.
 
 ### 3.3 User and Membership are separate resources
@@ -772,7 +772,7 @@ server remains authoritative for accepted state.
 The client must also download server-side changes; synchronization is not only uploading local changes. **Answered 25 November 2026 (D-064, §16.31):** the mechanism is a monotonic `changeSeq` and a pull feed of the caller's own entries, deletions included, and nothing a role grants is held on the device.
 
 **Amended 24 November 2026 (D-056, §16.23):** a session that has ended —
-expired, revoked or replaced — pauses synchronisation and asks the person to enrol again.
+expired, revoked or replaced — pauses synchronisation and asks the person to enroll again.
 It never clears the outbox. The queue is a local record of work already
 done, and losing it to an authentication error would punish the offline
 support this section requires.
@@ -1093,7 +1093,7 @@ future implementation. They do not finalize the endpoint catalogue.
     API itself.
 -   The only client is the native mobile app — the official Hourly app,
     whose backend is the server in this repository (§1, D-056, §16.23):
-    every route but enrolment and refresh authenticates with a bearer token,
+    every route but enrollment and refresh authenticates with a bearer token,
     and no response sets a cookie or a CORS header.
 -   The mobile app should not access the database directly.
 -   Use predictable resource-oriented endpoints and standard HTTP
@@ -1280,8 +1280,8 @@ transaction, carrying the actor, the entity, the action, the `requestId`
 and the fields that moved with their before and after; actors survive
 anonymisation and the erasure is itself a row; read scope mirrors the
 entity's; one filtered `GET /v1/audit-log` ordered `at` then `id`; reads,
-refusals and replays are not audited (§16.34). **D-068** — notifications: in-app only; one row per recipient written in the act's own transaction, with the recipient set resolved at write time and the actor never notified; thirteen fixed types and an explicit raises-nothing list; exactly once per act by a uniqueness constraint; unread is `readAt`; marking read is one bulk call answering `{"updated": n}` with no rows; deleting is a hard `204` of the caller's own row; no administrator access; reads and deletes are neither audited nor in the change feed; retention settled 28 November 2026 — a month after reading, the organisation's mailbox window when unread (§16.39, D-072). **Amended 30 November 2026 (§16.57, D-090):** thirteen types, `PROJECT_CREATION_APPROVED` and `PROJECT_CREATION_REJECTED` joining for the request an approval turns into a project. **D-069** — schema, migrations and indexes: PostgreSQL, one stored `local_anchor` (the work's local date and time) replacing the read-time derivation and the two-column projection, so the list order, the date filter and the cursor read one value; migrations that only add, fill and later remove, behind a schema-version guard that refuses to start against a newer database, an advisory lock at boot and a rehearsed restore; eight performance indexes, each named to the query that forces it — five when D-069 was recorded, three added since — plus seven uniqueness rules (§16.37 carries the per-table inventory); and an install epoch in every cursor, bumped on a restore, so clients re-sync instead of waiting forever (§16.36). **D-070** — the tables and their constraints: a membership's status is `active`, `inactive` or `removed`, with at most one non-removed membership per person and the role on the membership; a project's name need not be unique; a coordinator is a `project_coordinators` grant and never an assignment type; `time_entries` stores no `project_id`, its activity being its project claim, so `projectId` is derived on read and not accepted on write; the coordinator edit switch defaults off; one person may hold one pending assignment request per project; the entry's field is `notes`; and anonymisation is handed to a review of its own. Its per-table constraints give the engine the ones it can hold — the activity or the project-less description, the two entry shapes, the decision fields agreeing with `approval_status`, the all-or-none deletion triple — plus four uniqueness constraints, and name the rules it cannot (overlap, eligibility, self-approval, the last administrator, notification fan-out, audit immutability by privilege rather than trigger) with the layer that does (§16.37). **D-071** — anonymisation on its own terms: erasure stays as one administrator's act against one person, the user row pseudonymised in place as "Former member" at `erased@invalid`, the work and its attributions intact, the erasure's own row naming the destroyed fields without their values, the mailbox emptied under that row and not audited per notification, the claim corrected from anonymity to pseudonymisation, and the jurisdiction, lawful basis and retention period the record cannot supply written down as the operator's to decide (§16.38). **D-072** — retention: a period is the age at which the instance deletes a row itself, distinct from expiry, soft deletion and erasure; the organisational record and the audit trail are never deleted; a session is deleted 30 days after it ends, with its refresh-token hashes; a notification is deleted a month after it is read and, unread, at the organisation's mailbox window, whichever comes first; an organisation may set that window (1–24 months, default 12) and the window for resolved assignment requests (6 months to never, default never), shortening taking effect at the next sweep after a confirmation; nothing else is configurable; and the mechanism that enforces all of it is left open by name (§16.39), which §16.40 then decides. **D-073** — the retention sweep: an in-process housekeeping run in the API server, once at boot after the schema guard and daily at 03:00 in the organisation's time zone, guarded by a non-blocking advisory lock of its own so one runner deletes at a time; 500 rows per transaction and at most 10,000 per class per run; the organisation's windows and the deployment's session limits read at the start of each run; a failed batch logged and left for the next run rather than blocking startup; one log line per run and no endpoint, audit row or change-feed entry; and two `notifications` indexes admitted by §16.36 rule 10, which now counts seven (§16.40). **D-074** — the report export: `format=json|csv` on the one report route, the grouped JSON unchanged and CSV carrying the detail rows those totals were summed from, both taken from one read-only `REPEATABLE READ` transaction so the file and the report cannot disagree; synchronous and streamed, capped at 100,000 rows and 60 seconds and refused as `413 EXPORT_TOO_LARGE` before the first byte, with no job queue, no stored artifact and nothing to expire; columns `workDate, memberName, memberId, project, activity, startedAt, durationSeconds, hours, approvalStatus` with `hours` rounded once to two decimals half-up, no address and no notes, and an erased member reading "Former member"; administrators only, coordinators keeping the JSON report; one audit row per started export with `action="export"` and the filters in `changes`, written before the stream, which amends §16.34's "a report leaves no audit row" and adds `export` to its vocabulary; and the import, recommended out of the MVP, put back into scope on the same day as a decision still to be taken (§16.41). **D-075** — the import: one `POST /v1/imports` taking a CSV of time entries against members, projects, activities and assignments that already exist, none of which the import creates; administrators only; every row checked by the routes' own rules (60–86,400 seconds, the five-minute future tolerance, assignment eligibility, the activity belonging to the stated project), the whole file applied or none of it, with `?dryRun=true` reporting the same problems and writing nothing; duplicates refused by the file's SHA-256 (`409 IMPORT_ALREADY_APPLIED`) and by member, work date, start and length, never silently skipped; 10,000 rows and 1 MiB within 60 seconds, refused as `413 IMPORT_TOO_LARGE`; the member is the author and the administrator the actor, with only `approved` and `not_required` rows accepted and the importer recorded as having asserted the approval; one `import` audit row per file and none per imported entry, which amends §16.34 rule 1; and no install-epoch bump, because an import only inserts (§16.42). **D-076** — counting for UI elements: one caller-scoped `GET /v1/me/counts` returning three integers — unread notifications, pending approvals in the caller's scope, and pending assignment requests awaiting the caller — each defined by the same predicate as the list it summarises, computed in one statement at read time and never stored or cached; `computedAt` for freshness; a key absent rather than zero when the caller has no such queue; the coordinator's badge as one number across all their projects; no count in any list body, resource or mutation, and a fourth counter a decision of its own; and no new index, the two queue counters running on the scan §16.36 rule 11 already accepts, so the performance inventory stays at seven (§16.43). **Amended 30 November 2026 (§16.58, D-091):** a fourth integer, `pendingProjectCreationRequests`, for an administrator while `projectCreationRequiresApproval` is on and absent when it is off; the count adds no index, so the inventory is eight with §16.51's addition and seven uniqueness rules. **D-077** — the first-administrator bootstrap: one installation command run at the instance's own shell before the server first serves, writing the organisation row, one user and one active `administrator` membership in one transaction; it refuses while any active administrator exists and offers no `--force`; it adopts an existing address but refuses an anonymised one; it runs boot's migrator under boot's lock and leaves the credential to D-078 (§16.45); and it writes no audit row, amending §16.34 rule 1, because an installation has no authenticated caller (§16.44). **D-078** — the credential: there is none; an administrator issues a single-use enrolment grant for a named person, shown as a QR code or read aloud as twelve Crockford base32 characters (60 bits, HMAC-SHA256 at rest, unique on `code_hash`), live for 48 hours by default and configurable from 1 hour to 7 days, void after five attempts; redeemed at an unauthenticated `POST /v1/auth/enrol`, which mints a D-056 session and so keeps the token-minting routes at two; issued by an administrator for an active membership — or, as a rejoin grant, a removed one — by a volunteer for their own additional device, and — for the first administrator that D-077's installation command creates — by a console command rather than by the installation, which is also the way
-back for an administrator who has lost their session; no password, no email, no third party and no self-registration; sessions now idle out at 180 days and die absolutely at 400; the audit vocabulary gains `enrolment_issued` and `enrolled`; and the client's storage obligations — Keychain `ThisDeviceOnly`, Keystore, backup exclusion, no deep links — are part of the contract (§16.45). **D-079** — the join ticket: a reusable, count-capped, hour-long door
+refusals and replays are not audited (§16.34). **D-068** — notifications: in-app only; one row per recipient written in the act's own transaction, with the recipient set resolved at write time and the actor never notified; thirteen fixed types and an explicit raises-nothing list; exactly once per act by a uniqueness constraint; unread is `readAt`; marking read is one bulk call answering `{"updated": n}` with no rows; deleting is a hard `204` of the caller's own row; no administrator access; reads and deletes are neither audited nor in the change feed; retention settled 28 November 2026 — a month after reading, the organisation's mailbox window when unread (§16.39, D-072). **Amended 30 November 2026 (§16.57, D-090):** thirteen types, `PROJECT_CREATION_APPROVED` and `PROJECT_CREATION_REJECTED` joining for the request an approval turns into a project. **D-069** — schema, migrations and indexes: PostgreSQL, one stored `local_anchor` (the work's local date and time) replacing the read-time derivation and the two-column projection, so the list order, the date filter and the cursor read one value; migrations that only add, fill and later remove, behind a schema-version guard that refuses to start against a newer database, an advisory lock at boot and a rehearsed restore; eight performance indexes, each named to the query that forces it — five when D-069 was recorded, three added since — plus seven uniqueness rules (§16.37 carries the per-table inventory); and an install epoch in every cursor, bumped on a restore, so clients re-sync instead of waiting forever (§16.36). **D-070** — the tables and their constraints: a membership's status is `active`, `inactive` or `removed`, with at most one non-removed membership per person and the role on the membership; a project's name need not be unique; a coordinator is a `project_coordinators` grant and never an assignment type; `time_entries` stores no `project_id`, its activity being its project claim, so `projectId` is derived on read and not accepted on write; the coordinator edit switch defaults off; one person may hold one pending assignment request per project; the entry's field is `notes`; and anonymisation is handed to a review of its own. Its per-table constraints give the engine the ones it can hold — the activity or the project-less description, the two entry shapes, the decision fields agreeing with `approval_status`, the all-or-none deletion triple — plus four uniqueness constraints, and name the rules it cannot (overlap, eligibility, self-approval, the last administrator, notification fan-out, audit immutability by privilege rather than trigger) with the layer that does (§16.37). **D-071** — anonymisation on its own terms: erasure stays as one administrator's act against one person, the user row pseudonymised in place as "Former member" at `erased@invalid`, the work and its attributions intact, the erasure's own row naming the destroyed fields without their values, the mailbox emptied under that row and not audited per notification, the claim corrected from anonymity to pseudonymisation, and the jurisdiction, lawful basis and retention period the record cannot supply written down as the operator's to decide (§16.38). **D-072** — retention: a period is the age at which the instance deletes a row itself, distinct from expiry, soft deletion and erasure; the organisational record and the audit trail are never deleted; a session is deleted 30 days after it ends, with its refresh-token hashes; a notification is deleted a month after it is read and, unread, at the organisation's mailbox window, whichever comes first; an organisation may set that window (1–24 months, default 12) and the window for resolved assignment requests (6 months to never, default never), shortening taking effect at the next sweep after a confirmation; nothing else is configurable; and the mechanism that enforces all of it is left open by name (§16.39), which §16.40 then decides. **D-073** — the retention sweep: an in-process housekeeping run in the API server, once at boot after the schema guard and daily at 03:00 in the organisation's time zone, guarded by a non-blocking advisory lock of its own so one runner deletes at a time; 500 rows per transaction and at most 10,000 per class per run; the organisation's windows and the deployment's session limits read at the start of each run; a failed batch logged and left for the next run rather than blocking startup; one log line per run and no endpoint, audit row or change-feed entry; and two `notifications` indexes admitted by §16.36 rule 10, which now counts seven (§16.40). **D-074** — the report export: `format=json|csv` on the one report route, the grouped JSON unchanged and CSV carrying the detail rows those totals were summed from, both taken from one read-only `REPEATABLE READ` transaction so the file and the report cannot disagree; synchronous and streamed, capped at 100,000 rows and 60 seconds and refused as `413 EXPORT_TOO_LARGE` before the first byte, with no job queue, no stored artifact and nothing to expire; columns `workDate, memberName, memberId, project, activity, startedAt, durationSeconds, hours, approvalStatus` with `hours` rounded once to two decimals half-up, no address and no notes, and an erased member reading "Former member"; administrators only, coordinators keeping the JSON report; one audit row per started export with `action="export"` and the filters in `changes`, written before the stream, which amends §16.34's "a report leaves no audit row" and adds `export` to its vocabulary; and the import, recommended out of the MVP, put back into scope on the same day as a decision still to be taken (§16.41). **D-075** — the import: one `POST /v1/imports` taking a CSV of time entries against members, projects, activities and assignments that already exist, none of which the import creates; administrators only; every row checked by the routes' own rules (60–86,400 seconds, the five-minute future tolerance, assignment eligibility, the activity belonging to the stated project), the whole file applied or none of it, with `?dryRun=true` reporting the same problems and writing nothing; duplicates refused by the file's SHA-256 (`409 IMPORT_ALREADY_APPLIED`) and by member, work date, start and length, never silently skipped; 10,000 rows and 1 MiB within 60 seconds, refused as `413 IMPORT_TOO_LARGE`; the member is the author and the administrator the actor, with only `approved` and `not_required` rows accepted and the importer recorded as having asserted the approval; one `import` audit row per file and none per imported entry, which amends §16.34 rule 1; and no install-epoch bump, because an import only inserts (§16.42). **D-076** — counting for UI elements: one caller-scoped `GET /v1/me/counts` returning three integers — unread notifications, pending approvals in the caller's scope, and pending assignment requests awaiting the caller — each defined by the same predicate as the list it summarises, computed in one statement at read time and never stored or cached; `computedAt` for freshness; a key absent rather than zero when the caller has no such queue; the coordinator's badge as one number across all their projects; no count in any list body, resource or mutation, and a fourth counter a decision of its own; and no new index, the two queue counters running on the scan §16.36 rule 11 already accepts, so the performance inventory stays at seven (§16.43). **Amended 30 November 2026 (§16.58, D-091):** a fourth integer, `pendingProjectCreationRequests`, for an administrator while `projectCreationRequiresApproval` is on and absent when it is off; the count adds no index, so the inventory is eight with §16.51's addition and seven uniqueness rules. **D-077** — the first-administrator bootstrap: one installation command run at the instance's own shell before the server first serves, writing the organisation row, one user and one active `administrator` membership in one transaction; it refuses while any active administrator exists and offers no `--force`; it adopts an existing address but refuses an anonymised one; it runs boot's migrator under boot's lock and leaves the credential to D-078 (§16.45); and it writes no audit row, amending §16.34 rule 1, because an installation has no authenticated caller (§16.44). **D-078** — the credential: there is none; an administrator issues a single-use enrollment grant for a named person, shown as a QR code or read aloud as twelve Crockford base32 characters (60 bits, HMAC-SHA256 at rest, unique on `code_hash`), live for 48 hours by default and configurable from 1 hour to 7 days, void after five attempts; redeemed at an unauthenticated `POST /v1/auth/enroll`, which mints a D-056 session and so keeps the token-minting routes at two; issued by an administrator for an active membership — or, as a rejoin grant, a removed one — by a volunteer for their own additional device, and — for the first administrator that D-077's installation command creates — by a console command rather than by the installation, which is also the way
+back for an administrator who has lost their session; no password, no email, no third party and no self-registration; sessions now idle out at 180 days and die absolutely at 400; the audit vocabulary gains `enrollment_issued` and `enrolled`; and the client's storage obligations — Keychain `ThisDeviceOnly`, Keystore, backup exclusion, no deep links — are part of the contract (§16.45). **D-079** — the join ticket: a reusable, count-capped, hour-long door
 (`join_tickets`, unique on `code_hash`, 1 hour by default and configurable from
 10 minutes to 4 hours, 20 admissions by default and 100 at most) shown as one QR
 to a room, redeemed by an unauthenticated `POST /v1/auth/join` that creates the
@@ -1315,7 +1315,7 @@ not revived, and neither the history nor the audit trail is reattributed (§16.4
 **D-082** — one entry screen: scan, code and address together, where the address
 is a request that answers the same `202` whether the person is new, a member or
 removed; the kind is visible only on the administrator's roll, and approval hands
-over a credential rather than minting a session — an enrolment grant for a device,
+over a credential rather than minting a session — an enrollment grant for a device,
 a rejoin grant for a returning member, and an authorised registration for a
 newcomer who fills the form afterwards and becomes active in one submission. Three
 unauthenticated routes are added and `sign_in_requests` becomes `access_requests`
@@ -1333,7 +1333,7 @@ release that speaks the successor, announced in `Deprecation` and `Sunset` heade
 answering `410 API_VERSION_RETIRED` with the supported versions on every path before
 authentication; a client keeps its offline queue across the update, and one code keeps
 one meaning across versions (§16.50). **D-092** — the last coordinator: ending a coordinator grant is refused with `409 LAST_COORDINATOR` when the project holds no other active grant besides the one being ended — one indexed count over `project_coordinators` with `ended_at IS NULL` and the grant's own id excluded, read `FOR UPDATE` inside the write's transaction so two simultaneous removals cannot both leave, the same for every caller (the grant holder, another coordinator or an administrator), with no confirmation flag and no client's word taken for it; a project without a coordinator remains possible through an administrator's grant-free creation and a membership ending, so §15.3.1's warning stands; and no route, table, column, index, setting, notification type or audit action is added, one error code registering (§16.59). **D-091** — the fourth counter: `GET /v1/me/counts` gains `pendingProjectCreationRequests` for an administrator — every `pending` creation request in the organisation, the same predicate as the list it summarises, present only while `projectCreationRequiresApproval` is on and absent when it is off because the list route itself is `403` — computed in the same single statement, adding no index (the table is D-090's one filtered list) and no route, setting, error code, notification type or audit action; a member never sees it, their own outgoing requests remaining uncounted (§16.58). **D-090** — project creation under approval: `projectCreationRequiresApproval` is act-time on `POST /v1/projects` and a submission policy for the request it forces — with the setting on, a member without the administrator role creates a project only by filing `POST /v1/project-creation-requests`, which an administrator approves at `POST /v1/project-creation-requests/{id}/approval` (the project written then, `active`, with the requester granted first coordinator and `granted_by` the approver, two audit rows under one `requestId`) or rejects at `…/{id}/rejection`, answering `200` with the request either way; the five statuses are assignment requests' five, withdrawal is the requester's own act, a membership ending cancels what it leaves pending, and the queue stays decidable after the setting moves; an administrator's own creation is never queued and carries no grant; `projects` gains no state, and no setting, error code or index is added; `project_creation_request` joins D-067's entity types as the ninth and D-068's types become thirteen, `PROJECT_CREATION_APPROVED` and `PROJECT_CREATION_REJECTED` both going to the requester and neither to an administrator (§16.57). **D-089** — leaving and removal: a volunteer ends their own assignment at once at `POST /v1/assignments/{id}/departure`, with no approval mode, no organisation setting and no departure request — §5.4's two-mode requirement is withdrawn rather than built — while removing someone is a separate act at `POST /v1/assignments/{id}/removal`, by an administrator or a coordinator holding an active grant on the project, raising the existing `ASSIGNMENT_ENDED` to the person removed; both write D-084's `ended_at`, `ends_on` and `ended_by`, the first write wins and a second call answers `200` with the row as it stands, a departure writes one `ASSIGNMENT_ENDED` row per coordinator holding an active grant on the project at the instant of the write, with the actor excluded from their own act's notifications and an administrator without a grant not a recipient, while a removal raises the same type to the person removed; no table, column, index, setting, error code or notification type is added (§16.56). **D-088** — a policy change and the work in flight: a setting is either a submission policy, which governs work by the instant the server accepts it, or an act-time permission, read when someone acts — and a change never converts what is already pending: turning assignment approval off does not auto-approve requests, turning it on neither cancels them nor back-fills requests for existing assignments, a pending entry keeps its handling, and a pending membership or access request stays an administrator's decision; the volunteer's escape from a queue nobody needs is to withdraw and join directly, and act-time switches like the coordinator edit switch apply to the next act only; a settings change is one administrator's audited act, effective on acceptance, with `organisation` joining D-067's entity types as the eighth so the row has an entity to name; no policy is copied onto rows, because `approvalStatus`, a request's existence and a membership's `pending` status already record how each entered (§16.55). **D-087** — the profile: two fields, `displayName` and `email`, and only two — §16.37's single `display_name` supersedes §3.4's first/last proposal, which no table ever carried — edited by their owner at `PATCH /v1/me`, because nothing verifies an address and an administrator able to rewrite one could move another person's sign-in door with no check on either side; an address change is a fresh claim refused as `409 EMAIL_IN_USE` when a live account holds it and released the moment it is replaced, with sessions surviving because a session names the user and never the address; a rename relabels reports because `memberName` is the current name rather than a copy; one `updated` audit row, no notification, no version and last write wins; and a coordinator-facing directory carries `id` and `displayName` without the address (§16.54). **D-086** — the removal act: `POST /v1/memberships/{id}/removal`, administrator only, `200` with the membership rather than a `204` because the row survives, idempotent by outcome so a lost response is not retried for ever, `409 LAST_ADMINISTRATOR` when the act would leave no active administrator (the count rather than the actor, including one performed on oneself), and one transaction that ends the membership, every open coordinator grant, every active assignment with D-084's columns and every pending assignment request with D-085's `cancelled` — assignments being the record the earlier effects had left out, which would otherwise have kept a removed person's dates eligible and revived them on a rejoin; sessions stop through D-056's per-request check rather than a write, no notification is written because the recipient can no longer authenticate, and one `revoked` row against the user is the record (§16.53). **D-085** — the assignment request at a departure: a project departure cancels no request — a pending request is the volunteer's statement of intent, and one left over from a direct assignment is the coordinator's to decide — while a membership ending cancels every pending request the person holds, in the same transaction as the removal or erasure, so a coordinator's queue cannot hold a request from someone who cannot act; `cancelled` becomes the fifth status, with `decided_at` at the act's instant and `decided_by` the actor, because `withdrawn` is the volunteer's own act and a cancellation borrowed into it would attribute an administrator's decision to the person it ended; archival keeps its `ASSIGNMENT_REQUEST_CANCELLED` notification, a membership ending writes none because the recipient can no longer read it, the act updates only rows still `pending` so a concurrent decision is honoured, and no route, code, type or index is added (§16.52). **D-084** — assignment boundaries: an assignment's interval is two instants — `started_at`, and `ended_at` with `ended_by` — plus the organisation-zone dates they fell on, `starts_on` and `ends_on`, written once at write and never recomputed, so a zone change does not move an October boundary; the end instant is whatever the ending act writes, which today is a self-service departure, a coordinator's approval of one, or the archival instant, and an approval that lags the agreed last day leaves the lag eligible; eligibility compares the entry's frozen work date to those dates — date-level at the start, `d <= ends_on` at the end, with the boundary instant binding a timestamped entry's end within D-057's five minutes — while a duration-only entry gets the whole boundary date, an exposure §16.9 now names for archival and approval is the only control; a coordinator grant keeps a bare instant; one index, `volunteer_assignments (volunteer_id, project_id, starts_on)`, is admitted and the inventory becomes eight (§16.51). Gaps not yet raised by any
-section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until decided. The **D-032** row above is now answered: see D-041. This register should be reconciled with §§15–16 when the document is next consolidated. **Amended 28 November 2026 (D-078, §16.45):** D-004 is superseded — there is no self-registration — **and amended again 28 November 2026 (D-079, §16.46):** it exists in one shape, behind a join ticket, creating a pending membership and a session that reaches nothing — and D-005's credential is settled as an administrator-issued enrolment grant, so both rows read as history.
+section are tracked as backlog items B1–B20 in §17; they carry no D-IDs until decided. The **D-032** row above is now answered: see D-041. This register should be reconciled with §§15–16 when the document is next consolidated. **Amended 28 November 2026 (D-078, §16.45):** D-004 is superseded — there is no self-registration — **and amended again 28 November 2026 (D-079, §16.46):** it exists in one shape, behind a join ticket, creating a pending membership and a session that reaches nothing — and D-005's credential is settled as an administrator-issued enrollment grant, so both rows read as history.
 
 ## 13. Outstanding decisions and recommended order
 
@@ -1416,8 +1416,8 @@ itself; the list is kept as the record of that order and of each answer.
 15. ~~Choose authentication method/provider and whether authentication is
     managed or self-hosted.~~ **Resolved 28 November 2026 — self-hosted per
     instance (§16.17, D-050), and there is no password and no provider: an
-    administrator issues a single-use enrolment grant, redeemed at
-    `POST /v1/auth/enrol` (§16.45, D-078).**
+    administrator issues a single-use enrollment grant, redeemed at
+    `POST /v1/auth/enroll` (§16.45, D-078).**
 16. ~~Design the first-admin bootstrap process.~~ **Resolved 28 November 2026 — an installation command, not a route (§16.44, D-077).**
 17. ~~Finalize database schema and constraints.~~ **Resolved 27 November
     2026 — PostgreSQL, the stored anchor, the migrations and the index
@@ -2181,7 +2181,7 @@ drafting work itself rather than a gap in front of it.
 
 ### Priority 5 — API contract and implementation
 
-26. ~~**Contract** (for the credential; hosting and sessions are settled). Choose the authentication method/provider and determine whether authentication is managed or self-hosted.~~ **Resolved 28 November 2026 (§16.45, D-078):** there is no credential. An administrator issues a single-use enrolment grant — twelve characters or a QR, 48 hours, five attempts — redeemed once per device at `POST /v1/auth/enrol`, which mints a D-056 session; no password, no email, no third party. Hosting had already resolved to self-hosted per instance (§16.17, D-050), and D-078 amends D-056's session limits to 180 days idle and 400 days absolute. **Amended 28 November 2026 (§16.46, D-079):** self-registration returns behind a join ticket, so §3.2's flow is partly reinstated — the credential itself is unchanged, and no route creates a password.
+26. ~~**Contract** (for the credential; hosting and sessions are settled). Choose the authentication method/provider and determine whether authentication is managed or self-hosted.~~ **Resolved 28 November 2026 (§16.45, D-078):** there is no credential. An administrator issues a single-use enrollment grant — twelve characters or a QR, 48 hours, five attempts — redeemed once per device at `POST /v1/auth/enroll`, which mints a D-056 session; no password, no email, no third party. Hosting had already resolved to self-hosted per instance (§16.17, D-050), and D-078 amends D-056's session limits to 180 days idle and 400 days absolute. **Amended 28 November 2026 (§16.46, D-079):** self-registration returns behind a join ticket, so §3.2's flow is partly reinstated — the credential itself is unchanged, and no route creates a password.
 27. ~~**Launch** — and **Contract** if it turns out to be a route rather than an installation step. Design the first-administrator bootstrap process.~~ **Resolved 28 November 2026 (§16.44, D-077).** It is an installation step and not a route, so the conditional flag resolves to **Launch**: one command run at the instance's own shell, writing the organisation row, one user and one active `administrator` membership in one transaction, refusing once an administrator exists, auditing nothing, and creating no credential. The number of Contract items in this list is unchanged by it.
 28. ~~Finalize database schema, constraints, and transaction requirements.~~ **Resolved 27 November 2026 — the engine, the stored anchor, the migrations, the indexes and the transaction boundaries are fixed (§16.36, D-069), and the per-table constraints, the uniqueness rules and the columns each of them fixes are recorded table by table (§16.37, D-070). What no decision has introduced — the assignment interval's types, the profile fields, the anchor's zone column — stays with its own item rather than this one.**
 29. **Contract** — this is the drafting work itself, not a gap to close before it. Define endpoint paths, HTTP methods, request/response DTOs, validation rules, and error codes.
@@ -3132,7 +3132,7 @@ its own database (§2.2). Identity is scoped to that instance: Ann's account
 - A new installation asks for two things: the person's email address, and
   the web address of the organisation's Hourly instance.
 - **Amended 28 November 2026 (D-078, §16.45):** the address may arrive inside
-  the enrolment QR rather than being typed, and it is still shown back to the
+  the enrollment QR rather than being typed, and it is still shown back to the
   person before anything is sent. The email address is an identifier the
   organisation records; it is never a delivery channel.
 - The app contacts that address to establish the connection, and stores the
@@ -3254,7 +3254,7 @@ its own database (§2.2). Identity is scoped to that instance: Ann's account
   without losing its queued submissions.
 - **Registration scope — resolved 28 November 2026 (D-078, §16.45).** An
   address at that instance may not register itself: the account is created by
-  an administrator and reached through an enrolment grant. §3.2's
+  an administrator and reached through an enrollment grant. §3.2's
   self-registration is superseded, so this question has no remaining form.
 
 **Resolves:** backlog item B5 (§17) — single versus multi-tenant, whether
@@ -3513,7 +3513,7 @@ leaving this paragraph to promise anonymity.
 2. **Erasure pseudonymises the user row in place.** One administrator performs
    it, against one person at a time: `email` is replaced with the constant
    sentinel `erased@invalid`, `displayName` becomes "Former member",
-   tokens, sessions, profile fields and any live enrolment grant are destroyed,
+   tokens, sessions, profile fields and any live enrollment grant are destroyed,
    and `anonymisedAt` is set. There is no stored credential to destroy, because
    the credential is a grant redeemed once and spent (§16.45, D-078). The `id` survives, so entries, reviews and grants
    keep a coherent but unidentifiable author. The act's authority, its limits
@@ -3636,7 +3636,7 @@ answered together because all three protect the same thing — the instance's
 ability to answer the next volunteer correctly.
 
 **The case this protects.** Saturday, 09:05. Twenty volunteers arrive for the
-pantry shift and enrol over the pantry's single wi-fi connection. Dee has
+pantry shift and enroll over the pantry's single wi-fi connection. Dee has
 fourteen entries queued from a week offline and her phone releases them the
 moment it sees the network. One phone, still on an old build, has a retry bug
 that fires the same submission every 400 milliseconds. Without a convention
@@ -3669,10 +3669,10 @@ answered from a log line.
    a runaway loop is eventually stopped; and neither can touch anyone else's
    allowance.
 5. **Unauthenticated traffic is limited per address.** 60 per minute, burst
-   10, keyed by the address the connection came from. Only enrolment and token
+   10, keyed by the address the connection came from. Only enrollment and token
    refresh live here (§16.45): the grant is redeemed unauthenticated, and
    issuing one is an authenticated administrative act. The bucket's purpose is
-   to make code guessing slow, not to ration a room: twenty enrolments in a
+   to make code guessing slow, not to ration a room: twenty enrollments in a
    minute fit inside 60.
 6. **The bucket is a token bucket, not a fixed window.** Tokens refill
    continuously and a caller that idles accumulates up to the burst. A fixed
@@ -3756,7 +3756,7 @@ X-Request-Id: 0193a0f4-6b1e-7c2d-8f3a-5d9e7b1c4a20
 
 | Bucket key | Effect on the Saturday rush | Cost |
 |---|---|---|
-| **Per user when signed in, per address when not (recommended)** | Twenty enrolments and one large queue are both accommodated; only the runaway phone is stopped | Two rules and two sets of numbers |
+| **Per user when signed in, per address when not (recommended)** | Twenty enrollments and one large queue are both accommodated; only the runaway phone is stopped | Two rules and two sets of numbers |
 | Per address for every route | One rule | Twenty volunteers on one connection share 60 requests a minute; the twelfth person is locked out by the first eleven and reads it as an outage |
 | Per user and per address combined, signed-in included | Tightest | A shared pantry connection throttles people who did nothing wrong, and the bucket that binds is never the one the error message describes |
 
@@ -3770,7 +3770,7 @@ X-Request-Id: 0193a0f4-6b1e-7c2d-8f3a-5d9e7b1c4a20
   deployment the MVP ships; a shared store is the fix if the instance is ever
   scaled out, and `Remaining` is approximate until then.
 - The address bucket treats a household, a pantry and a carrier-grade NAT as
-  one caller. Sixty a minute is chosen to sit above a room full of enrolments;
+  one caller. Sixty a minute is chosen to sit above a room full of enrollments;
   a room of sixty arriving in the same seconds will see `429`, and the message
   has to be phrased so that reads as "wait a moment" rather than "broken".
 - The address is taken from the connection, not from `X-Forwarded-For`. Behind
@@ -3800,11 +3800,11 @@ keeps working; whether the audit trail stores `X-Client-Request-Id` (it does
 not in the MVP: the request log does, which keeps audit rows small); whether
 an in-app administrator control over the numbers should ever exist
 (deployment configuration is enough for the MVP), the buckets themselves
-never being switchable off, for the reason given under accepted costs; and whether `429` timing on enrolment needs to be made uniform with
+never being switchable off, for the reason given under accepted costs; and whether `429` timing on enrollment needs to be made uniform with
 `401` to avoid revealing whether an address has an account — **answered in
 D-056 (§16.23):** the per-address bucket is applied before the grant is
 examined, so a blocked address receives `429` with `Retry-After` regardless.
-With D-078 (§16.45) the question is moot anyway: an enrolment carries no
+With D-078 (§16.45) the question is moot anyway: an enrollment carries no
 address to look up.
 
 **Resolves:** backlog item B13 (§17). It also closes D-039's "no `retryable`
@@ -4169,7 +4169,7 @@ Each of those is a different failure of the same design, and each is cheap to pr
 
 **Rules.**
 
-1. **One credential type, one header.** Every route except `POST /v1/auth/enrol`, `POST /v1/auth/refresh`, `POST /v1/auth/join`, `GET /v1/join-tickets/{code}`, `POST /v1/auth/sign-in`, `POST /v1/auth/access-requests`, `GET /v1/auth/access-requests/{id}`, `POST /v1/auth/access-requests/{id}/register` and `POST /v1/auth/access-requests/{id}/session` requires `Authorization: Bearer <access token>`. No route accepts a token in a query parameter, a body field or a cookie. The nine unauthenticated routes are the ones that mint a token, or that carry a request to the point where one may be minted, or that serve the form which mints one: someone with no account cannot present a token in order to be admitted, and the join-ticket read answers with an organisation's name, its host and an expiry, so a registration screen can say where it is registering before an address is typed. That is the whole of the exception, so there is no third case to remember — including the session routes themselves, which are refreshed and then called like any other. **Amended 28 November 2026 (D-078, §16.45):** `POST /v1/auth/sign-in` is replaced by `POST /v1/auth/enrol`; the count stays two. **Amended 28 November 2026 (D-079, §16.46):**
+1. **One credential type, one header.** Every route except `POST /v1/auth/enroll`, `POST /v1/auth/refresh`, `POST /v1/auth/join`, `GET /v1/join-tickets/{code}`, `POST /v1/auth/sign-in`, `POST /v1/auth/access-requests`, `GET /v1/auth/access-requests/{id}`, `POST /v1/auth/access-requests/{id}/register` and `POST /v1/auth/access-requests/{id}/session` requires `Authorization: Bearer <access token>`. No route accepts a token in a query parameter, a body field or a cookie. The nine unauthenticated routes are the ones that mint a token, or that carry a request to the point where one may be minted, or that serve the form which mints one: someone with no account cannot present a token in order to be admitted, and the join-ticket read answers with an organisation's name, its host and an expiry, so a registration screen can say where it is registering before an address is typed. That is the whole of the exception, so there is no third case to remember — including the session routes themselves, which are refreshed and then called like any other. **Amended 28 November 2026 (D-078, §16.45):** `POST /v1/auth/sign-in` is replaced by `POST /v1/auth/enroll`; the count stays two. **Amended 28 November 2026 (D-079, §16.46):**
 the join-ticket pair joins them and the count is four; the read is the only
 unauthenticated route that returns a body which is neither a token nor an error,
 and it returns no personal data. **Amended 1 December 2026 (§16.46):** that read is
@@ -4190,22 +4190,22 @@ error, and it returns nothing about the person.
 2. **No cookie, therefore no CSRF, and no CORS.** The MVP has no browser client (§2.1). No response sets `Set-Cookie`, no route reads a cookie, and the API sends no `Access-Control-Allow-*` headers. A browser cannot use this API and is not meant to: without CORS headers, a page's scripted request is refused by the browser itself. A future web client is its own decision — cookie refresh, CSRF protection, an origin allowlist — additive to this one, not a dormant branch of it.
 3. **The access token is a signed JWT lasting 30 minutes**, carrying `sub` (user id), `sid` (session id), `iat` and `exp`, and **nothing about permission**: no role, no grant list, no projects. Authorization is re-evaluated per request from the database (§4.5), so a revoked grant or a changed role takes effect on the next call rather than whenever a token happens to expire.
 4. **The refresh token is opaque, single-use and rotating.** 32 random bytes, base64url, stored only as a SHA-256 hash. Every successful refresh mints a new access token *and* a new refresh token, and spends the old one. A refresh response is the only place a refresh token is ever issued.
-5. **The session is bounded twice.** An **idle limit of 180 days**: 180 consecutive days without a successful refresh ends it. An **absolute limit of 400 days** from creation: no amount of use extends it. (**Amended 28 November 2026, D-078, §16.45** — the original numbers were 90 and 180, chosen while a password was still the working assumption.) Either limit ends the session with `401 UNAUTHENTICATED`. Both are deployment configuration with these defaults; an instance may shorten either, and may not raise either ceiling. **Amended 1 December 2026 — the limits are reported to the client, so the absolute one can be renewed before it arrives.** An enrolment or refresh response carries `idleTimeoutDays` and `absoluteTimeoutDays` beside the expiries, because an instance may shorten either and a hard-coded 400 in the app would warn at the wrong moment. Nothing about the limits themselves changes: they still end the session with `401`, and neither ceiling can be raised. What changes is that the client can offer its own-device grant (§16.45 rule 7) as a renewal thirty days out (CLIENT_REQS 3.4, 5.5), so the one expiry this design admits is "the server's choosing rather than the person's" becomes one the person makes while still signed in.
-6. **A spent refresh token is replayed for 120 seconds, not punished.** After a rotation the previous hash and the pair it produced are kept for 120 seconds. A refresh arriving with the previous token inside that window returns **that same pair** — identical tokens, identical expiry — with `200 OK` and `Idempotency-Replay: true` (D-055's signal, reused rather than reinvented). No new rotation, no new session. Outside 120 seconds, presenting a spent token is treated as theft: the session is revoked and every token descended from it dies. The honest client sees one `401` and signs in; the thief's copy is already dead. **Reused 1 December 2026 (§16.45 rule 4):** redeeming a spent enrolment grant gets the same window, the same `200 OK`, the same `Idempotency-Replay: true` and the same returned pair, because a lost answer is a lost answer whatever was being answered. One term differs, and deliberately: outside the window a spent grant revokes nothing. A refresh token is a secret whose reappearance is evidence of theft; a grant is printed above a name and photographed, so its reappearance is evidence of reading — and revoking on it would let whoever holds the card end the session of the person who redeemed it.
+5. **The session is bounded twice.** An **idle limit of 180 days**: 180 consecutive days without a successful refresh ends it. An **absolute limit of 400 days** from creation: no amount of use extends it. (**Amended 28 November 2026, D-078, §16.45** — the original numbers were 90 and 180, chosen while a password was still the working assumption.) Either limit ends the session with `401 UNAUTHENTICATED`. Both are deployment configuration with these defaults; an instance may shorten either, and may not raise either ceiling. **Amended 1 December 2026 — the limits are reported to the client, so the absolute one can be renewed before it arrives.** An enrollment or refresh response carries `idleTimeoutDays` and `absoluteTimeoutDays` beside the expiries, because an instance may shorten either and a hard-coded 400 in the app would warn at the wrong moment. Nothing about the limits themselves changes: they still end the session with `401`, and neither ceiling can be raised. What changes is that the client can offer its own-device grant (§16.45 rule 7) as a renewal thirty days out (CLIENT_REQS 3.4, 5.5), so the one expiry this design admits is "the server's choosing rather than the person's" becomes one the person makes while still signed in.
+6. **A spent refresh token is replayed for 120 seconds, not punished.** After a rotation the previous hash and the pair it produced are kept for 120 seconds. A refresh arriving with the previous token inside that window returns **that same pair** — identical tokens, identical expiry — with `200 OK` and `Idempotency-Replay: true` (D-055's signal, reused rather than reinvented). No new rotation, no new session. Outside 120 seconds, presenting a spent token is treated as theft: the session is revoked and every token descended from it dies. The honest client sees one `401` and signs in; the thief's copy is already dead. **Reused 1 December 2026 (§16.45 rule 4):** redeeming a spent enrollment grant gets the same window, the same `200 OK`, the same `Idempotency-Replay: true` and the same returned pair, because a lost answer is a lost answer whatever was being answered. One term differs, and deliberately: outside the window a spent grant revokes nothing. A refresh token is a secret whose reappearance is evidence of theft; a grant is printed above a name and photographed, so its reappearance is evidence of reading — and revoking on it would let whoever holds the card end the session of the person who redeemed it.
 7. **`sid` is checked on every request.** A correctly signed, unexpired access token is not sufficient: the row named by `sid` must exist, must not be revoked, and must be inside both limits. Otherwise `401`. This is what makes Marcus's lost phone stop within one request instead of within 30 minutes, and it is why a short access token does not have to be the only defence.
-8. **Every authentication failure looks identical.** A spent, expired or unknown enrolment grant, an expired access token, a revoked session and a reused refresh token all return `401 UNAUTHENTICATED` with the same envelope and no further detail; `WWW-Authenticate: Bearer` is present for standards compliance. **Amended 28 November 2026 (D-078, §16.45):** there is no address to look up and no dummy hash to compare, so the uniform answer is a property of the route rather than a mitigation inside it. This also answers the question §16.20 left open about `429` at enrolment: D-053's per-address bucket is applied *before* the credential is examined, so a blocked address receives `429` with `Retry-After` whether or not the account exists. **Amended 1 December 2026:** a spent enrolment grant inside §16.45 rule 4's 120-second replay is answered `200` from the stored pair rather than `401`; every arrival that is not that replay is one of the failures above and keeps this one answer.
+8. **Every authentication failure looks identical.** A spent, expired or unknown enrollment grant, an expired access token, a revoked session and a reused refresh token all return `401 UNAUTHENTICATED` with the same envelope and no further detail; `WWW-Authenticate: Bearer` is present for standards compliance. **Amended 28 November 2026 (D-078, §16.45):** there is no address to look up and no dummy hash to compare, so the uniform answer is a property of the route rather than a mitigation inside it. This also answers the question §16.20 left open about `429` at enrollment: D-053's per-address bucket is applied *before* the credential is examined, so a blocked address receives `429` with `Retry-After` whether or not the account exists. **Amended 1 December 2026:** a spent enrollment grant inside §16.45 rule 4's 120-second replay is answered `200` from the stored pair rather than `401`; every arrival that is not that replay is one of the failures above and keeps this one answer.
 9. **Sessions are a resource the person can see and end.** `GET /v1/auth/sessions` lists them in a D-054 list body (`items`, `nextCursor`, `pageSize`) with `id`, `deviceLabel`, `createdAt`, `lastRefreshedAt` and `current`; `DELETE /v1/auth/sessions/{id}` ends one and returns `204 No Content` under D-055's deletion rule. **Signing out is that same route.**    There is no separate sign-out verb, because a sign-out and a remote
    revocation do exactly the same thing to the same row. An ended session
    stays visible for 30 days and is then deleted with its refresh-token
    hashes (§16.39, D-072): the device list is a recent history, not an archive.
-10. **There is no credential to change; revocation is the only control.** **Amended 28 November 2026 (D-078, §16.45):** §3.1 never produced a credential route, and with an enrolment grant none is possible — a grant is redeemed once and spent. A session ends by `DELETE /v1/auth/sessions/{id}` under rule 9, or by the id's own revocation after a reused token. The original rule — a credential change revoking the user's other sessions — has nothing left to act on.
+10. **There is no credential to change; revocation is the only control.** **Amended 28 November 2026 (D-078, §16.45):** §3.1 never produced a credential route, and with an enrollment grant none is possible — a grant is redeemed once and spent. A session ends by `DELETE /v1/auth/sessions/{id}` under rule 9, or by the id's own revocation after a reused token. The original rule — a credential change revoking the user's other sessions — has nothing left to act on.
 11. **The tokens live in the operating system's secure store.** iOS Keychain with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`; Android Keystore-backed storage. Not `NSUserDefaults`, not `SharedPreferences`, not a log line, not a crash report, not a URL. **Amended 1 December 2026:** the class is `AfterFirstUnlock` for a reason §16.45 rule 14 contradicted — it said `WhenUnlocked`, which a refresh fired on a background wake cannot read, so rule 12's foreground refresh would be the client's only option and a locked phone could not refresh at all. `ThisDeviceOnly` is the half doing the work and is unchanged: no backup, and no second phone, whatever state the phone is in. A failed keychain read is a retry, never an empty store — an unreadable item is not a `401`, and only rule 8's `401` ends a session. Sign-out deletes the item explicitly: on iOS the Keychain otherwise survives app deletion, and a reinstall would silently resume a session the person believes they ended.
-12. **A rejected refresh pauses the queue; it never clears it.** A `401` during sync leaves the outbox intact and asks the person to enrol again (§7.1). The access token is refreshed on app foreground rather than on a timer, and the client keeps at most one refresh in flight: five parallel `401`s must produce one refresh, not five, or the client revokes itself through rule 6. **Amended 1 December 2026:** two client obligations make that hold rather than hope. A refresh that gets no answer is retried with **the same token at once**, bounded by rule 6's 120 seconds — a later retry is not a retry but a reuse, and rule 6 revokes the session — and the rotated pair is written atomically, so a crash between two keystore writes cannot leave half a pair. And **no screen ends a session on a `401`**: the refresh is attempted first, only a refresh the server refuses ends it, and the client contract states that once (CLIENT_REQS 5.6) instead of leaving each screen's error table to decide. A 30-minute access token guarantees that those tables meet this daily.
+12. **A rejected refresh pauses the queue; it never clears it.** A `401` during sync leaves the outbox intact and asks the person to enroll again (§7.1). The access token is refreshed on app foreground rather than on a timer, and the client keeps at most one refresh in flight: five parallel `401`s must produce one refresh, not five, or the client revokes itself through rule 6. **Amended 1 December 2026:** two client obligations make that hold rather than hope. A refresh that gets no answer is retried with **the same token at once**, bounded by rule 6's 120 seconds — a later retry is not a retry but a reuse, and rule 6 revokes the session — and the rotated pair is written atomically, so a crash between two keystore writes cannot leave half a pair. And **no screen ends a session on a `401`**: the refresh is attempted first, only a refresh the server refuses ends it, and the client contract states that once (CLIENT_REQS 5.6) instead of leaving each screen's error table to decide. A 30-minute access token guarantees that those tables meet this daily.
 
-**The shapes.** Enrolment creates a session, so D-055 makes it `201` with `Location`, and the body carries the two tokens — the only moment either is returned for that session.
+**The shapes.** Enrollment creates a session, so D-055 makes it `201` with `Location`, and the body carries the two tokens — the only moment either is returned for that session.
 
 ```http
-POST /v1/auth/enrol HTTP/1.1
+POST /v1/auth/enroll HTTP/1.1
 Content-Type: application/json
 
 { "code": "K7M2-QX4B-9RTD", "deviceLabel": "Pixel 8 — Dee" }
@@ -4306,9 +4306,9 @@ There is no `access_hash`: the access token is a stateless JWT and the `sid` loo
 | A long-lived access token (say 30 days), no refresh at all | Nothing to refresh, so nothing to lose | A stolen token is a 30-day credential nobody can shorten; revocation waits for expiry; roles in the token or a lookup on every call either way |
 | A short access token and a non-rotating refresh token | The retry works | A stolen refresh token stays valid for its whole lifetime and theft is invisible — no reuse to detect |
 | Cookie session, as a browser would have it | Same as recommended | Needs CSRF tokens, `SameSite` reasoning, an origin allowlist and a CORS contract — for a client that does not exist |
-| Access token only, re-enrolment on expiry | No refresh surface at all | A volunteer has to reach a coordinator for a code mid-shift, on a phone, in a basement; the queue stalls until they do |
+| Access token only, re-enrollment on expiry | No refresh surface at all | A volunteer has to reach a coordinator for a code mid-shift, on a phone, in a basement; the queue stalls until they do |
 
-**Deferred: multi-factor authentication.** No second factor and no recovery codes in the MVP. **Amended 28 November 2026 (D-078, §16.45):** an enrolment grant is the whole credential, and the mitigations that remain are its 48-hour life and attempt cap, D-053's per-address bucket applied at enrolment, rule 8's uniform answer, rule 7's `sid` check on every request, and rule 9's device list. There is no enrolment flow left to defer beyond §16.45's. Passkeys and TOTP are additive later; neither changes the session model above, because both would end in the same session.
+**Deferred: multi-factor authentication.** No second factor and no recovery codes in the MVP. **Amended 28 November 2026 (D-078, §16.45):** an enrollment grant is the whole credential, and the mitigations that remain are its 48-hour life and attempt cap, D-053's per-address bucket applied at enrollment, rule 8's uniform answer, rule 7's `sid` check on every request, and rule 9's device list. There is no enrollment flow left to defer beyond §16.45's. Passkeys and TOTP are additive later; neither changes the session model above, because both would end in the same session.
 
 **Accepted costs.**
 
@@ -4318,15 +4318,15 @@ There is no `access_hash`: the access token is a stateless JWT and the `sid` loo
 - A 90-day idle window leaves an unattended, unlocked phone signed in for months if nobody ends the session, so the device lock is doing real work rather than a decorative one.
 - Retention of `previous_hash` and `previous_issued` for 120 seconds means a live refresh token exists in a second column for two minutes, and therefore that the pair is encrypted at rest or the column is treated as a secret.
 - Sending no CORS headers means a future web client cannot be bolted on without a decision — and someone will try to bolt it on.
-- The absolute limit forces a re-enrolment when it is reached; at 400 days (§16.45) that is close to a phone's working life rather than twice a year, but the moment is still the server's choosing rather than the person's.
+- The absolute limit forces a re-enrollment when it is reached; at 400 days (§16.45) that is close to a phone's working life rather than twice a year, but the moment is still the server's choosing rather than the person's.
 
 **Rejected alternatives.** Cookie sessions with CSRF tokens (no browser client to protect, so the machinery would defend nothing), a non-rotating refresh token (theft is silent and permanent), rotation with no replay grace (a lost response logs the volunteer out, which is the tunnel test above), access-token expiry as the only revocation control (a 30-minute window for a lost phone), roles and grants baked into the access token (authorization would lag a revocation by up to 30 minutes, contradicting §4.5), a separate `POST /v1/auth/sign-out` (a second name for `DELETE` on the same row), and a token in the query string (it lands in logs and browser history).
 
 **Left open.** Whether 30/180/400 are contract or configuration once the contract is drafted (configuration with documented defaults here); whether "sign out everywhere" is a route of its own or a client loop over the list; whether the session list should carry a coarse last-seen address so a person can recognise a device; whether `previous_issued` is encrypted at rest or stored as a hash plus a re-derivation (it cannot be re-derived — it holds a live token for 120 seconds, so encryption is the answer and the key management belongs to deployment); whether refresh should also be attempted on a background sync trigger as well as on foreground; MFA and passkeys; and the credential route itself, which §16.45 decides. **Amended 28 November 2026 (D-078, §16.45):** the credential route is closed, and so is the first clause, now settled at 30/180/400.
 
-**Boundary with §3.1.** Nothing above says whether the credential is a password, a one-time code or an external provider. **Resolved 28 November 2026 (D-078, §16.45):** it is none of them. The credential is an administrator-issued enrolment grant redeemed once per device, so the example below shows an enrolment rather than a sign-in, rules 1–9 and 11–12 are unchanged, and rule 10 has nothing left to act on.
+**Boundary with §3.1.** Nothing above says whether the credential is a password, a one-time code or an external provider. **Resolved 28 November 2026 (D-078, §16.45):** it is none of them. The credential is an administrator-issued enrollment grant redeemed once per device, so the example below shows an enrollment rather than a sign-in, rules 1–9 and 11–12 are unchanged, and rule 10 has nothing left to act on.
 
-**Resolves:** backlog item B14 (§17). It closes §16.20's open note on `429` versus `401` at enrolment, gives every business route in §16 its authentication requirement, and makes the client's session behaviour — foreground refresh, single-flight, a queue that survives `401` — part of the contract rather than an implementation detail. It constrains the authentication section of the contract draft (§15.12 items 26, 29) and the sync design (§15.12 item 30): a sync that meets an ended session pauses, it does not fail the queued records.
+**Resolves:** backlog item B14 (§17). It closes §16.20's open note on `429` versus `401` at enrollment, gives every business route in §16 its authentication requirement, and makes the client's session behaviour — foreground refresh, single-flight, a queue that survives `401` — part of the contract rather than an implementation detail. It constrains the authentication section of the contract draft (§15.12 items 26, 29) and the sync design (§15.12 item 30): a sync that meets an ended session pauses, it does not fail the queued records.
 
 ## 16.24 How old an entry may be, and how far ahead
 
@@ -6468,13 +6468,13 @@ collection shows a caller the rows their own read scope already allows.**
 
 8. **A fixed action vocabulary.** `created`, `updated`, `deleted`,
    `submitted`, `approved`, `rejected`, `restored`, `archived`, `granted`,
-   `revoked`, `erased`, `export`, `import`, `enrolment_issued`, `enrolled`,
+   `revoked`, `erased`, `export`, `import`, `enrollment_issued`, `enrolled`,
    `join_ticket_opened`, `join_ticket_revoked`, `self_registered`,
    `sign_in_requested`, `signed_in`. A client filters on these strings,
    so a new action is a decision and a contract change, never a word a feature
    invents on the way past. `export` and `import` joined on 28 November 2026
    with the report export (§16.41, D-074) and the import (§16.42, D-075);
-   `enrolment_issued` and `enrolled` joined the same day with the enrolment
+   `enrollment_issued` and `enrolled` joined the same day with the enrollment
    grant (§16.45, D-078).
 
 **The shapes.**
@@ -6565,7 +6565,7 @@ need no rounding rule, since §16.41's applies only to hours);
 whether support may search it by `requestId`, which the field allows and the
 filter list above does not yet offer; whether the trail outlives the record on
 an organisation-wide deletion, which D-052 says cannot happen through the API;
-and whether authentication events (enrolments, failed attempts, session ends)
+and whether authentication events (enrollments, failed attempts, session ends)
 belong here or stay in the request log — B10 and B14's territory rather than
 this decision's.
 
@@ -6956,7 +6956,7 @@ and a rehearsed restore; eight performance indexes and seven uniqueness rules �
    can drop a column as easily as a backward one. The real undo is the restore,
    which is why it is rehearsed.
 
-10. **Eight performance indexes and seven uniqueness rules, and no others.** **Amended 28 November 2026 (§16.45, D-078):** `enrolment_grants (code_hash)` is the fifth uniqueness rule, and being the lookup it forces, it adds no performance index.
+10. **Eight performance indexes and seven uniqueness rules, and no others.** **Amended 28 November 2026 (§16.45, D-078):** `enrollment_grants (code_hash)` is the fifth uniqueness rule, and being the lookup it forces, it adds no performance index.
     Each index is named to the query that forces it; the four unique rows are
     rules the engine enforces, not tuning knobs. **Amended 27 November 2026
     (§16.37, D-070):** the inventory gained three uniqueness constraints when
@@ -6979,7 +6979,7 @@ and a rehearsed restore; eight performance indexes and seven uniqueness rules �
 | `memberships (user_id)` **unique, partial** `WHERE status <> 'removed'` | one live membership per person (§16.37 answer 1) | a removed row is retained (D-052) and a rejoin adds a new one, so the predicate, not the column, is what makes a person have one membership at a time |
 | `users (lower(email))` **unique, partial** `WHERE anonymised_at IS NULL` | a real address is never blocked by an anonymised placeholder (D-052's accepted cost) | case-folded because the same address in two cases is one address; partial because the placeholder must be allowed to repeat |
 | `assignment_requests (volunteer_id, project_id)` **unique, partial** `WHERE status = 'pending'` | at most one pending request per person per project (§16.37 answer 7) | a double tap or a replayed queue must resolve to one request a coordinator can decide once; resolved rows stay outside the predicate so history accumulates |
-| `enrolment_grants (code_hash)` **unique** | redeeming an enrolment grant (§16.45, D-078) | the column holds an HMAC of a twelve-character code; without the rule two grants could collide and the second would be unredeemable, and because the unique index is also the lookup it needs no separate performance index |
+| `enrollment_grants (code_hash)` **unique** | redeeming an enrollment grant (§16.45, D-078) | the column holds an HMAC of a twelve-character code; without the rule two grants could collide and the second would be unredeemable, and because the unique index is also the lookup it needs no separate performance index |
 | `access_requests (request_token_hash)` **unique** | both lookups of a request — the status poll and the session collector — and nothing else (§16.47, D-080; §16.49, D-082) | the token is a capability held by one phone for one request; two rows sharing a hash would mean one phone could collect another's session. Unique also makes the poll and the collector lookups, so neither adds a performance index: `GET /v1/auth/access-requests/{id}` and `POST /v1/auth/access-requests/{id}/session` read the same row by the same path |
 | `join_tickets (code_hash)` **unique** | opening a join ticket, and every scan of it (§16.46, D-079) | one ticket is one door, and two doors with the same hash would mean the second admits nobody. Being both the rule and the lookup, it is the sixth uniqueness rule and adds no performance index |
 
@@ -7377,9 +7377,9 @@ made by a migration, a console or a future route nobody has written yet.
 | `assignment_requests` | `id`, `volunteer_id`, `project_id`, `status`, `requested_at`, `decided_at`, `decided_by` | `status IN ('pending','approved','rejected','withdrawn','cancelled')`; `(status = 'pending') = (decided_at IS NULL)`; `decided_at` and `decided_by` set together; partial unique `(volunteer_id, project_id) WHERE status = 'pending'` | answer 7, plus a decision that cannot be undated. A withdrawal stamps both fields with the volunteer, because a null there would read as "never decided"; a cancellation stamps them with the act that archived the project or ended the membership (§16.52, D-085), so the fifth status cannot be mistaken for the volunteer's own withdrawal |
 | `time_entries` | `id`, `volunteer_id`, `activity_id`, `activity_description`, `started_at`, `ended_at`, `duration_seconds`, `local_anchor`, `notes`, `approval_status`, `submitted_at`, `approved_at`, `rejected_at`, `reviewed_by`, `rejection_reason`, `deleted_at`, `deleted_by`, `delete_reason`, `change_seq`, `version` | the five groups of checks below | the entry is where the record's rules meet, and none of them may depend on a route remembering |
 | `notifications` | `id`, `recipient_id`, `type`, `subject_id`, `subject_version`, `created_at`, `read_at` | `type` in D-068's thirteen; unique `(recipient_id, type, subject_id, subject_version)`; `recipient_id` foreign key `RESTRICT` | exactly once per act (D-068 rule 5), and a mailbox that cannot outlive the person it was addressed to |
-| `audit_log` | `id`, `at`, `actor_id`, `entity_type`, `entity_id`, `action`, `request_id`, `reason`, `changes` | `entity_type` in D-067's nine; `action` in D-067's eleven plus `export`, `import`, `enrolment_issued`, `enrolled`, `join_ticket_opened`, `join_ticket_revoked` `self_registered`, `sign_in_requested` and `signed_in` — twenty in all (§16.34 rule 8); `actor_id` foreign key `RESTRICT`; **no** foreign key on `entity_id`; `UPDATE` and `DELETE` revoked from the application role | insert-only is a privilege, not a promise (D-067 rule 3); the entity id is polymorphic, so no key can hold it |
+| `audit_log` | `id`, `at`, `actor_id`, `entity_type`, `entity_id`, `action`, `request_id`, `reason`, `changes` | `entity_type` in D-067's nine; `action` in D-067's eleven plus `export`, `import`, `enrollment_issued`, `enrolled`, `join_ticket_opened`, `join_ticket_revoked` `self_registered`, `sign_in_requested` and `signed_in` — twenty in all (§16.34 rule 8); `actor_id` foreign key `RESTRICT`; **no** foreign key on `entity_id`; `UPDATE` and `DELETE` revoked from the application role | insert-only is a privilege, not a promise (D-067 rule 3); the entity id is polymorphic, so no key can hold it |
 | `sessions` | as §16.23 sketched them | `user_id` foreign key `RESTRICT`; `revoked_at` as a tombstone; no membership check | a session outlives nothing and ends its own way; whether the membership is still active is a per-request check, not a column |
-| `enrolment_grants` | `id`, `user_id`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `consumed_at`, `attempt_count`, `redeemed_device_label`, `redeemed_issued` | unique `code_hash`; both user columns foreign key `RESTRICT`; `expires_at > created_at`; `attempt_count` between 0 and 5; `redeemed_device_label` only where `consumed_at` is set | the row is a credential in transit (§16.45, D-078), so the engine holds its shape: a hash cannot repeat, the window must run forwards, and a grant cannot claim more attempts than the five that void it. What it cannot hold — that redemption consumes the row exactly once, and that an expired grant is refused — belongs to the redeeming statement, which does both in one transaction. **Added 1 December 2026 (§16.45 rule 4):** the pair a redemption produced is kept in `redeemed_issued` beside the label that asked for it, for the 120 seconds in which a lost reply may be retried; `consumed_at` is the clock that bounds them and no index reads either column, so the inventory is unchanged |
+| `enrollment_grants` | `id`, `user_id`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `consumed_at`, `attempt_count`, `redeemed_device_label`, `redeemed_issued` | unique `code_hash`; both user columns foreign key `RESTRICT`; `expires_at > created_at`; `attempt_count` between 0 and 5; `redeemed_device_label` only where `consumed_at` is set | the row is a credential in transit (§16.45, D-078), so the engine holds its shape: a hash cannot repeat, the window must run forwards, and a grant cannot claim more attempts than the five that void it. What it cannot hold — that redemption consumes the row exactly once, and that an expired grant is refused — belongs to the redeeming statement, which does both in one transaction. **Added 1 December 2026 (§16.45 rule 4):** the pair a redemption produced is kept in `redeemed_issued` beside the label that asked for it, for the 120 seconds in which a lost reply may be retried; `consumed_at` is the clock that bounds them and no index reads either column, so the inventory is unchanged |
 | `join_tickets` | `id`, `purpose`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `max_uses`, `used_count`, `revoked_at` | `purpose IN ('join','sign_in')`; unique `code_hash`; `issued_by_user_id` foreign key `RESTRICT`; `expires_at > created_at`; `max_uses` between 1 and 100; `used_count` between 0 and `max_uses`; `revoked_at` only ever set forwards | the row is a door, not a credential (§16.46, D-079): a hash cannot repeat, the window must run forwards, and the counter cannot claim more admissions than the headcount. What it cannot hold — that a use is counted in the statement that mints the person — belongs to the claim transaction |
 | `access_requests` | `id`, `intent`, `ticket_id`, `user_id`, `email`, `device_label`, `request_token_hash`, `match_code`, `created_at`, `expires_at`, `decided_at`, `decided_by_user_id`, `decision` | `intent IN ('sign_in','rejoin','sign_up')`; unique `request_token_hash`; `ticket_id` and `user_id` foreign key `RESTRICT`; `decision IN ('pending','approved','denied')`; `decided_at` and `decided_by_user_id` set together; `match_code` four digits; `ticket_id` and `match_code` null together | the row is a request, not a session (§16.47, D-080; §16.49, D-082): the token names one phone, the match code names one row to a human **and exists exactly where there is a room to compare it in**, and a decision cannot be undated or attributed to nobody |
 
@@ -7400,7 +7400,7 @@ approval, and otherwise an ordinary status: every predicate that grants access
 tests `active`, so a pending row is a member who can see their own waiting state
 and nothing else.
 
-**Amended 28 November 2026 (§16.45, D-078):** `enrolment_grants` joins the
+**Amended 28 November 2026 (§16.45, D-078):** `enrollment_grants` joins the
 table. It is the one row here that is itself a credential in transit, and the
 one whose emptiness is the normal state — a live instance usually holds none.
 
@@ -7782,7 +7782,7 @@ fixed here.
 |---|---|
 | The address, replaced by `erased@invalid` | The user `id`, and every row that points at it |
 | The display name, replaced by "Former member" | `time_entries.volunteer_id` and `reviewed_by` |
-| Refresh tokens, sessions, and any live enrolment grant | `project_coordinators` grants and their `granted_by` |
+| Refresh tokens, sessions, and any live enrollment grant | `project_coordinators` grants and their `granted_by` |
 | The mailbox, row by row | Audit rows, including `changes` written before the erasure |
 | Profile fields, present and future | Entry `notes`, the person's own words as record |
 | | The pattern: dates, durations, projects, intervals |
@@ -8060,7 +8060,7 @@ everything else is fixed by the software.
     likelihood; approved and collected, it is deleted as soon as its token is
     spent, because the session it produced is now a row of its own. An
     address-born request (§16.49) has no ticket, so it lives 48 hours — the
-    enrolment grant's window, because the wait is the same wait — and is deleted
+    enrollment grant's window, because the wait is the same wait — and is deleted
     by the sweep when it expires; a decided one is deleted a day after the
     decision, because the audit keeps the decision and the grant is a row of its
     own. Either way the token is stored only as a hash and dies with the request;
@@ -8150,7 +8150,7 @@ two indexes its deletes need.
 4. **Five predicates, no new columns.** A session is deleted when its end
    instant — the earliest of its revocation and its two limits, computed per
    row from the columns §16.37 already defines — is 30 days past; sessions are
-   one row per enrolment, so that class is a scan and gets no index. A
+   one row per enrollment, so that class is a scan and gets no index. A
    notification is deleted when `now()` has reached
    `LEAST(read_at + interval '1 month', created_at + interval 'N months')`,
    with the second term alone for a row never read. A request that is no
@@ -8187,7 +8187,7 @@ scan.
    so this is not a guess about a filter — it is the difference between a
    daily full scan and a daily range read at any instance size. §16.36 rule 10
    is amended to admit them. No session index is added: that table grows by
-   one row per enrolment.
+   one row per enrollment.
 
 9. **One log line per run, and nothing else reports it.** Started at, counts
    per class, duration, rows left over the cap, and whether the lock was held —
@@ -9007,8 +9007,8 @@ $ hourly bootstrap --organisation "Saturday Pantry" --timezone Europe/London \
   schema 1 (up to date, 4 migrations)
   ✓ organisation "Saturday Pantry" — Europe/London
   ✓ administrator nadia@example.org
-  This instance holds no credential yet. Issue an enrolment grant with:
-  hourly enrol grant nadia@example.org
+  This instance holds no credential yet. Issue an enrollment grant with:
+  hourly enroll grant nadia@example.org
 ```
 
 A second run, and the refusal is the guard rather than a failure:
@@ -9091,7 +9091,7 @@ error: this instance is already initialised — 1 active administrator exists.
    credential of any kind is created here, and there is no special first
    sign-in. **Amended 28 November 2026 (D-078, §16.45):** the credential
    decision has landed and it needs nothing at install time — the
-   administrator's first enrolment grant is issued afterwards by `hourly enrol
+   administrator's first enrollment grant is issued afterwards by `hourly enroll
    grant`, a separate console command. This command therefore never handles a
    secret at all, and the paragraph about `argv` and environment variables has
    nothing left to guard.
@@ -9115,7 +9115,7 @@ error: this instance is already initialised — 1 active administrator exists.
 | "The first account to register becomes administrator" | No operator work at all | Whoever finds a fresh instance first owns the organisation's records, and the organisation has no say in who that is — with no self-registration (D-078, §16.45) the row would still be created by a stranger |
 | Seeding the organisation row and a default administrator in a migration | One step, and every instance ends up in the same shape | A guessed name, a guessed zone in the column every anchor depends on, and a well-known account on every instance |
 | A `--force` that rewrites the administrator | Recovery without a backup | The one guard against replacing a live instance's administrator becomes a typo away from removing its authority |
-| An enrolment grant minted at install | The administrator could enrol before running a second command | A credential nobody asked for, left in an install log or the process list, and one more place a fresh instance can leak — which is why §16.45 puts the first grant behind a separate command |
+| An enrollment grant minted at install | The administrator could enroll before running a second command | A credential nobody asked for, left in an install log or the process list, and one more place a fresh instance can leak — which is why §16.45 puts the first grant behind a separate command |
 
 **Accepted costs.**
 
@@ -9124,7 +9124,7 @@ error: this instance is already initialised — 1 active administrator exists.
   backs up and monitors the instance, so this adds no new role — but it does
   mean there is no hosted path to a first administrator.
 - **A bootstrapped instance is not yet usable by its administrator** until the
-  first enrolment grant is issued. This decision provisions the person, not the
+  first enrollment grant is issued. This decision provisions the person, not the
   way in, and does not pretend otherwise in its output. **Amended 28 November
   2026 (D-078, §16.45):** that is now one more command, not an undecided
   question.
@@ -9157,8 +9157,8 @@ the §12 register. It does not touch §16.18's promotion route, §16.42's import
 
 **Left open, and not this decision's.** ~~The credential itself (§3.1, §15.12
 item 26), which is what makes a bootstrapped administrator able to sign in~~ —
-**resolved 28 November 2026 (D-078, §16.45):** it is an enrolment grant, and
-the first one comes from `hourly enrol grant`;
+**resolved 28 November 2026 (D-078, §16.45):** it is an enrollment grant, and
+the first one comes from `hourly enroll grant`;
 the onboarding handshake and version negotiation (§16.17's own left-open
 list); ~~email verification and the profile fields (item 23), for which no
 column exists to set~~ — **settled 29 November 2026 (§16.54, D-087):** two fields,
@@ -9171,7 +9171,7 @@ further administrators, which is
 
 ------------------------------------------------------------------------
 
-## 16.45 The credential: an administrator issues an enrolment grant, and there is no password
+## 16.45 The credential: an administrator issues an enrollment grant, and there is no password
 
 **Confirmed decision (D-078) — 28 November 2026.**
 
@@ -9180,7 +9180,7 @@ provider — and D-056 settled everything around it without answering it. The
 owner then set four requirements for whatever would: nothing to remember, a
 simple sign-in, the lowest possible cost, and no third party where avoidable.
 None of §3.1's four options survives them, and this decides the fifth: **there
-is no credential at all.** An administrator issues a single-use enrolment grant
+is no credential at all.** An administrator issues a single-use enrollment grant
 for a named person; the person redeems it on a device, once, and receives a
 session. Neither side ever holds a shared secret, and nothing has to be
 remembered, mailed or bought.
@@ -9216,11 +9216,11 @@ device, one use.**
 
 **Rules.**
 
-1. **One grant, bound to the person it is for.** `enrolment_grants` holds
+1. **One grant, bound to the person it is for.** `enrollment_grants` holds
    `id`, `user_id`, `issued_by_user_id`, `code_hash`, `created_at`,
    `expires_at`, `consumed_at` and `attempt_count`. The grant names the person
    who will receive the session, never the issuer: a grant that carried the
-   administrator's identity would enrol every volunteer as its issuer, which is
+   administrator's identity would enroll every volunteer as its issuer, which is
    the one thing Tailscale's auth keys warn about. `user_id` is `RESTRICT`
    like every other foreign key, and erasure destroys any live grant (§16.19).
    **Amended 28 November 2026 (D-082, §16.49):** a grant may also be issued for an
@@ -9252,7 +9252,7 @@ device, one use.**
    receive. The row is spent, the session exists, and the person holds neither —
    so the grant is used up and nobody can sign in, which is the one outcome the
    design cannot leave standing. The grace is §16.23 rule 6's, applied to the
-   credential that has the same failure: a second `POST /v1/auth/enrol` carrying
+   credential that has the same failure: a second `POST /v1/auth/enroll` carrying
    **the same code and the same `deviceLabel`**, arriving within 120 seconds of
    `consumed_at`, is not a redemption attempt. It increments no counter, voids
    nothing, writes no second `enrolled` row (rule 13), and answers `200 OK` with
@@ -9297,7 +9297,7 @@ device, one use.**
    expired, unknown and voided by the fifth wrong attempt remain
    indistinguishable, in one envelope, at one status.
 6. **The QR carries the address as well as the code, and the name travels on the
-   card.** `hourly-enrol:1?host=pantry.example&code=K7M2QX4B9RTD`. §16.17 requires
+   card.** `hourly-enroll:1?host=pantry.example&code=K7M2QX4B9RTD`. §16.17 requires
    the app to show the host before any credential is sent, so scanning pre-fills
    the address and the app displays it for confirmation before the code leaves the
    device. The display name cannot stand beside it there: no route answers "whose
@@ -9317,13 +9317,13 @@ device, one use.**
    `user_id` (rule 1), and rule 8 is what keeps it on a membership that exists here — and
    the confirmation is a check on a mistake, not on an attacker.
 7. **Four routes, and only one of them is unauthenticated.**
-   `POST /v1/auth/enrol` takes `{code, deviceLabel}` and returns D-056's session
-   response. `POST /v1/enrolment-grants` takes `{userId}` and returns
+   `POST /v1/auth/enroll` takes `{code, deviceLabel}` and returns D-056's session
+   response. `POST /v1/enrollment-grants` takes `{userId}` and returns
    `{code, expiresAt, user}` for an administrator to present. `DELETE
-   /v1/enrolment-grants/{id}` cancels a grant that has not been redeemed; once
+   /v1/enrollment-grants/{id}` cancels a grant that has not been redeemed; once
    redeemed it is a spent credential rather than a missing one, and cancelling it
    answers `409 INVALID_TRANSITION`.
-   `POST /v1/me/enrolment-grants` lets a signed-in volunteer issue one for
+   `POST /v1/me/enrollment-grants` lets a signed-in volunteer issue one for
    their own additional device, so a second phone never needs a coordinator. **Amended 28 November 2026 (D-080,
 §16.47):** this route is the first thing a returning volunteer should be offered,
 and the administrator's issue route above is the fallback at a room door. **Amended 28 November 2026
@@ -9345,7 +9345,7 @@ rule 1 now counts nine in the whole API.
    authenticate — holds by construction rather than by a route-level exception.
 9. **The console is the operator's way to a grant — at installation, and after
    any later lock-out.** D-077's command creates the account and stops; a second
-   command, `hourly enrol grant <email>`, prints a grant for it. The separation
+   command, `hourly enroll grant <email>`, prints a grant for it. The separation
    is the point: an installed instance that is never finished holds no
    credential at all, and the only person who can mint the first one is someone
    who already has the shell.
@@ -9366,7 +9366,7 @@ rule 1 now counts nine in the whole API.
    `issued_by_user_id` has no authenticated person to name, so the command
    records **the person the grant is for** — a self-issued grant that confers
    nothing they do not already hold and keeps the column's `RESTRICT` foreign key
-   honest; and the act writes no `enrolment_issued` row (rule 13), because that
+   honest; and the act writes no `enrollment_issued` row (rule 13), because that
    row must name an actor and the only candidate would be the recipient. The
    evidence is the operator's shell log, as it is for the bootstrap (§16.44
    rule 8). What the command does not do: create or promote an administrator
@@ -9381,18 +9381,18 @@ rule 1 now counts nine in the whole API.
     scope" stays literally true, and no decision has to carve an exception into
     it.
 12. **The session outlives the credential by design.** Idle limit 180 days,
-    absolute limit 400 (§16.23 rule 5, amended). Re-enrolment is therefore a
+    absolute limit 400 (§16.23 rule 5, amended). Re-enrollment is therefore a
     device event — a new phone, or a restore that loses the keystore entry —
     rather than an annual ritual. This is the trade the design makes: no secret
     to remember, and a person to ask when the device changes.
-13. **Both acts are audited; neither is notified.** `enrolment_issued` records
+13. **Both acts are audited; neither is notified.** `enrollment_issued` records
     who handed access to whom, and `enrolled` records the redemption with the
     device label (§16.34, vocabulary extended). No notification type is added:
     D-068's thirteen stand, because the person is holding the phone when it
     happens. **Amended 1 December 2026:** *both* is true of every grant but one,
     and the exception is disclosed rather than implied — a grant minted at the
-    shell by `hourly enrol grant` (rule 9) has no authenticated issuer, so it
-    writes no `enrolment_issued` row, and its redemption's `enrolled` row is the
+    shell by `hourly enroll grant` (rule 9) has no authenticated issuer, so it
+    writes no `enrollment_issued` row, and its redemption's `enrolled` row is the
     first entry the trail carries for it. That is §16.44 rule 8's exception for
     the bootstrap, applied to the same absence of a caller.
 14. **The client's storage obligations are part of the contract.** Tokens go in
@@ -9412,7 +9412,7 @@ rule 1 now counts nine in the whole API.
 **The shapes.**
 
 ```http
-POST /v1/auth/enrol HTTP/1.1
+POST /v1/auth/enroll HTTP/1.1
 Content-Type: application/json
 
 { "code": "K7M2-QX4B-9RTD", "deviceLabel": "Pixel 8 — Dee" }
@@ -9437,7 +9437,7 @@ Content-Type: application/json
 An administrator issuing one:
 
 ```http
-POST /v1/enrolment-grants HTTP/1.1
+POST /v1/enrollment-grants HTTP/1.1
 Authorization: Bearer eyJhbGciOi…
 Content-Type: application/json
 
@@ -9467,7 +9467,7 @@ Content-Type: application/json
   For an organisation that already gates access on a coordinator's approval,
   that is the same conversation rather than a new one, and 400 days makes it
   rare. **Amended 1 December 2026:** the last administrator has one way out and
-  it is not self-service either — `hourly enrol grant` at the instance's shell
+  it is not self-service either — `hourly enroll grant` at the instance's shell
   (rule 9). A one-person organisation usually *is* its operator, which makes that
   a two-minute fix at a terminal; where it is not, the administrator waits for
   whoever installed the instance, and an instance whose operator has vanished is
@@ -9584,7 +9584,7 @@ the attestation the paper sign-in sheet has always used.
 
 3. **The QR carries the host and the ticket.**
    `hourly-join:1?host=pantry.example&ticket=K7M2-QX4B-9RTD`. The scheme prefix
-   differs from `hourly-enrol:1`, so the app always knows which of the two it is
+   differs from `hourly-enroll:1`, so the app always knows which of the two it is
    holding and never has to ask a server to find out. Twelve Crockford
    characters, HMAC-SHA256 with the same pepper, unique on `code_hash`; the
    alphabet, the normalisation and the validation path are §16.45 rule 2's,
@@ -9704,7 +9704,7 @@ the attestation the paper sign-in sheet has always used.
     sign-in ticket is the door for them, and §16.47 rule 10 says the app must
     offer it rather than a join ticket. Someone who already holds an
     active membership here is refused with `409 ALREADY_A_MEMBER` and told to ask
-    an administrator; their second device is `POST /v1/me/enrolment-grants`
+    an administrator; their second device is `POST /v1/me/enrollment-grants`
     (§16.45 rule 7), which is single-use and self-serve. One live membership per
     person is unchanged (§16.37 answer 1), and a `pending` row counts as live, so
     a double tap cannot create two applications.
@@ -9893,9 +9893,9 @@ for her and read out twelve characters.
    the reason §16.46 rule 12 gives: the person is holding the phone.
 
 8. **A member with a working phone adds a device without a room and without an
-   administrator.** The old device calls `POST /v1/me/enrolment-grants`, shows the
+   administrator.** The old device calls `POST /v1/me/enrollment-grants`, shows the
    QR or the twelve characters, and the new device redeems it at
-   `POST /v1/auth/enrol`. It is an addition, not a move: the design cannot know
+   `POST /v1/auth/enroll`. It is an addition, not a move: the design cannot know
    which phone is being replaced, so the old session stays until its owner ends it
    in the device list. This is the first path the app offers, because it is the
    only one that costs nobody anything.
@@ -9929,7 +9929,7 @@ for her and read out twelve characters.
 
 11. **Nothing here changes a session.** Lifetimes, rotation, the 120-second replay
     window, the `sid` check and the storage obligations are D-056 and §16.45 rule
-    12, untouched. A sign-in produces exactly what an enrolment produces, because
+    12, untouched. A sign-in produces exactly what an enrollment produces, because
     it is the same row minted by the same pipeline — which is the point of
     writing it down: persistence was never the thing that changed.
 
@@ -10221,7 +10221,7 @@ administrator has looked.
    - **New volunteer** — approval authorises the registration. The phone's poll
      turns to `204`, the form opens, and submitting it creates the person, the
      membership and the session (rule 6).
-   - **Member needing a device** — approval issues an ordinary enrolment grant for
+   - **Member needing a device** — approval issues an ordinary enrollment grant for
      that person (§16.45 rule 7), shown on the roll as a QR code and as twelve
      characters. The person redeems it in the code field they are already looking
      at. The session travels on the credential an administrator handed over, never
@@ -10250,7 +10250,7 @@ administrator has looked.
    here they have seen the address and said yes.
 
 7. **The request lives as long as the grant it will become.** 48 hours, the
-   enrolment grant's window (§16.45 rule 1), because the wait is the same wait: an
+   enrollment grant's window (§16.45 rule 1), because the wait is the same wait: an
    administrator looks when they look. An undecided request is deleted at 48 hours,
    a decided one a day after the decision, and the token is stored only as a hash
    (§16.39 rule 13). An approval that arrives after the window finds no row and
@@ -10266,7 +10266,7 @@ administrator has looked.
 
 9. **The scan and the code are unchanged by any of this.** `hourly-join:1` and
    `hourly-signin:1` still route by payload prefix (§16.47 rule 2), and the twelve
-   characters still redeem at `POST /v1/auth/enrol` (§16.45). The screen holds all
+   characters still redeem at `POST /v1/auth/enroll` (§16.45). The screen holds all
    three inputs and offers the two credentials first because they cost nobody a
    wait; nothing about either credential is re-decided here.
 
@@ -10285,7 +10285,7 @@ administrator has looked.
     email path is the slower, safer sibling of the same row, not a replacement.
 
 12. **No new code, no new action, no notification, nothing emailed.** The decision
-    writes `approved` or `rejected`, a grant writes `enrolment_issued`, a
+    writes `approved` or `rejected`, a grant writes `enrollment_issued`, a
     registration writes `created` and `signed_in`, and the ticket path keeps
     `sign_in_requested` and `signed_in` — every one already in §16.34 rule 8's
     vocabulary of twenty. The person is holding the phone (§16.46 rule 12), and the
@@ -11148,7 +11148,7 @@ never a proof.**
    name or address. Nothing verifies an address, so an administrator able to
    change one could move another person's sign-in door with no check on either
    side; the profile is the person's own data, which is D-052's split. Someone
-   who cannot sign in is recovered with an enrolment grant (D-078), which is
+   who cannot sign in is recovered with an enrollment grant (D-078), which is
    not bound to any address in the first place.
 
 4. **An address change is a new claim.** No verification (§15.12 item 23's
@@ -11239,7 +11239,7 @@ Content-Type: application/json
 **Accepted consequences:**
 
 - An address is never proof, so a typo can lose the sign-in door and hand the
-  old address to someone else. An existing session or an enrolment grant opens
+  old address to someone else. An existing session or an enrollment grant opens
   it again.
 - An administrator cannot correct a member's name or address; they must ask the
   person, or issue a grant if the person cannot get in.
@@ -12094,7 +12094,7 @@ Backlog items carry **B** identifiers, not **D** identifiers, because nothing wa
 | **B11** | Audit trail contract: what is recorded, who may read it, immutability, how it is exposed | **Feature** | **Resolved — D-067 (§16.34).** One insert-only row per accepted write, written in the write's own transaction and never purged: actor, entity, action, `requestId`, an optional `reason` and the fields that moved with their before and after. Actors survive anonymisation and the erasure is itself a row; read scope mirrors the entity's; one filtered `GET /v1/audit-log` orders `at` then `id`; reads, refusals and replays leave no row |
 | **B12** | Mutation response shapes: whether writes return the updated resource, and whether archival returns counts of what it affected | **Contract** | **Resolved — D-055 (§16.22).** Every mutation returns the changed resource in its read shape; creates are `201` + `Location`, replays `200` + `Idempotency-Replay` (by client id or by the uniqueness constraint), `409` keeps D-049's `current` copy, no mutation returns counts, and archival's impact comes from a confirmation read. Deletion is the only `204` |
 | **B13** | Rate limits, payload caps and `requestId` propagation: limits, `details.errors` array caps, where the request ID originates and how it reaches logs | **Contract** | **Resolved — D-053 (§16.20).** Every response carries a server-minted UUIDv7 `X-Request-Id`; an inbound id is never adopted; an optional `X-Client-Request-Id` is logged and echoed only; token buckets of 300/min (burst 60) per user and 60/min (burst 10) per address; a 1 MiB body cap with `413`; `details.errors` capped at 100 with `truncated` |
-| **B14** | Session model: token lifetime, refresh, revocation, MFA, lockout, CSRF for cookie sessions, CORS for a browser client | **Contract** | **Resolved — D-056 (§16.23).** Bearer tokens on every business route and no cookie, because the MVP has no browser client; a 30-minute access token, a single-use rotating refresh token with a 120-second replay grace, a 90-day idle and a 180-day absolute limit, and `sid` checked on every request so a revocation lands on the next call. Sessions are listed and ended from the phone, every authentication failure is the same `401 UNAUTHENTICATED`, and MFA is deferred. **Amended 28 November 2026 (D-078, §16.45):** the credential is an administrator-issued enrolment grant redeemed once per device, which replaces the sign-in route; the idle limit becomes 180 days and the absolute limit 400. **Amended 28 November 2026 (D-079, §16.46):** self-registration returns behind a join ticket; the registration mints a session scoped to a `pending` membership, so §3.2's requirement holds as a status rather than as a route check, and the API gains two unauthenticated routes. **Amended 28 November 2026 (D-080, §16.47):** a sign-in ticket adds two more, and a member's route back in is a request an administrator approves, not a registration |
+| **B14** | Session model: token lifetime, refresh, revocation, MFA, lockout, CSRF for cookie sessions, CORS for a browser client | **Contract** | **Resolved — D-056 (§16.23).** Bearer tokens on every business route and no cookie, because the MVP has no browser client; a 30-minute access token, a single-use rotating refresh token with a 120-second replay grace, a 90-day idle and a 180-day absolute limit, and `sid` checked on every request so a revocation lands on the next call. Sessions are listed and ended from the phone, every authentication failure is the same `401 UNAUTHENTICATED`, and MFA is deferred. **Amended 28 November 2026 (D-078, §16.45):** the credential is an administrator-issued enrollment grant redeemed once per device, which replaces the sign-in route; the idle limit becomes 180 days and the absolute limit 400. **Amended 28 November 2026 (D-079, §16.46):** self-registration returns behind a join ticket; the registration mints a session scoped to a `pending` membership, so §3.2's requirement holds as a status rather than as a route check, and the API gains two unauthenticated routes. **Amended 28 November 2026 (D-080, §16.47):** a sign-in ticket adds two more, and a member's route back in is a request an administrator approves, not a registration |
 | **B15** | Database engine, migrations and index strategy, including the composite index D-038's keyset ordering requires and the `change_seq` index §16.31's feed needs | **Implementation** | §15.12 item 28 named the schema; the operational half was unlisted. **Resolved — D-069 (§16.36).** PostgreSQL; one stored `local_anchor` instead of a derived date and time, so the order, the date filter and the cursor read one value; add-fill-remove migrations with a version guard, a boot-time advisory lock and a rehearsed restore; eight performance indexes plus seven uniqueness rules, two of the indexes added by §16.40 and the eighth by §16.51, the fifth rule by §16.45, the sixth by §16.46 and the seventh by §16.47; and an install epoch in every cursor so a restore forces a re-sync; the per-table constraints are recorded in §16.37 (D-070) |
 | **B16** | Backdating window: how far in the past an entry may be dated or submitted | **Contract** | **Resolved — D-057 (§16.24).** No maximum age and no submission deadline: the work date must be covered by the volunteer's assignment and must not fall in an archived interval (`409 DATE_NOT_ELIGIBLE`), and the only clock rule is a five-minute tolerance on future instants (`400 VALIDATION_FAILED` carrying the field code `DATE_IN_FUTURE`) plus one day for a duration-only work date. Lateness is read from `submittedAt` rather than stored as a flag |
 | **B17** | Daily or weekly maximum hours, separate from the per-entry ceiling | **Feature** | Surfaced while taking up B1 and set aside; affects validation and reporting, not the record shape |
