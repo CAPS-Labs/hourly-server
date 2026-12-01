@@ -1093,7 +1093,7 @@ future implementation. They do not finalize the endpoint catalogue.
     API itself.
 -   The only client is the native mobile app — the official Hourly app,
     whose backend is the server in this repository (§1, D-056, §16.23):
-    every route but enrollment and refresh authenticates with a bearer token,
+    every route authenticates with a bearer token, except for those listed in §16.23,
     and no response sets a cookie or a CORS header.
 -   The mobile app should not access the database directly.
 -   Use predictable resource-oriented endpoints and standard HTTP
