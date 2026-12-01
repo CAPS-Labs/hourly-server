@@ -309,10 +309,12 @@ register with this code, and the people already on the roll stay on it. A revoke
 ticket cannot be reopened — a second evening gets a second ticket (7.10) — and the
 screen switches to a closed state that keeps the roll readable and approvable.
 
-7.9 **What this screen must not do.** It must not edit a registrant's address: the
-person typed it, and an administrator who believes it is wrong deletes the
-application and asks them to register again, which is the only path that does not
-put words in someone's mouth. It must not approve a row showing no address. It
+7.9 **What this screen must not do.** It must not edit a registrant's name or
+address: both belong to the person, and both are corrected in their own account at
+`PATCH /v1/me` (§16.54, D-087), never by an administrator — the same request
+reaches the address, which is a sign-in door. An administrator who believes the
+address is wrong deletes the application and asks the person to register again,
+which is the only path that does not put words in someone's mouth. It must not approve a row showing no address. It
 must not offer "regenerate the code": that is revoke and open, and hiding it
 behind one button hides that the old slide stopped working.
 
@@ -459,9 +461,13 @@ appears, under §16.17. A host in the payload that differs from the host actuall
 contacted is refused, never confirmed.
 
 9.4 Registration sends `{ticket, displayName, email, deviceLabel}` to
-`POST /v1/auth/join`. The display name is the person's own and may be corrected by
-an administrator afterwards; the app must not prefill it from the device account,
-which on a shared phone belongs to somebody else.
+`POST /v1/auth/join`. The display name is the person's own, and it is corrected by
+that person, not by anyone else: their account screen edits `displayName` and the
+address at `PATCH /v1/me` (§16.54, D-087), and no administrator can change either
+— the same `PATCH` reaches the address, which is a sign-in door, so an
+administrator edit would be one person rewriting another's way in. The app must not
+prefill the name from the device account, which on a shared phone belongs to
+somebody else.
 
 9.5 The email is validated only as non-empty with one `@`. Normalisation and
 uniqueness are the server's, and the app must not apply its own test. A

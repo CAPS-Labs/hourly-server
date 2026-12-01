@@ -6796,7 +6796,7 @@ HTTP/1.1 404 Not Found
 - **A hard delete is irreversible and leaves no trail.** The act's audit row
   survives (D-067) while the notification about it can vanish, so "who was told
   what" is the one question the record cannot answer.
-- **Eleven types and a "raises nothing" list must be kept in step** with §15.3.8; a new event in either place means a new type and a migration.
+- **Thirteen types and a "raises nothing" list must be kept in step** with §15.3.8; a new event in either place means a new type and a migration.
 
 **Left open.** ~~The retention period and any automatic cleanup (§15.3.8, §15.12
 item 25)~~ — settled 28 November 2026 (§16.39, D-072): a read notification is
