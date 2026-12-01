@@ -480,8 +480,19 @@ new one." It is a closed door, not an authentication failure, and must not be
 styled as one.
 
 9.7 A `5xx`, a timeout or no network leaves the form populated and offers a retry
-with the same ticket. Admission is counted only when the server answered, so a
-retry either succeeds or reports the door closed.
+with the same ticket **and the same address**. Admission may have committed without
+the reply reaching the phone, so the retry is the recovery rather than a
+duplicate: sent within two minutes of the server's commit it answers `200` with
+`Idempotency-Replay: true` carrying the first attempt's session and tokens, which
+is the ordinary token path (5.1) and a success — not a second registration, and
+not an error because a `201` was expected (§16.46 rule 4). Send it at once, on the
+failure itself or at the next foreground, because the window runs from the commit
+and not from the retry. The address is what makes it the same admission, so a
+retry with a typed-over address is not one and belongs to 9.5. Later than the
+window, the answer is 9.5's `409 EMAIL_IN_USE` or 9.6's closed door, and that is
+the truth: the application is already on the roll for an administrator to approve,
+and once approved the phone comes in with a code (7.14). The app says that, and
+does not invite a second address.
 
 9.8 The Waiting screen is a real session: it survives a restart, appears in the
 device list, and refreshes on foreground. It must reach no other screen — no
@@ -696,3 +707,11 @@ suite:
     thirty days before the idle deadline (60 days without a refresh), and after
     renewing the device list shows one session with a fresh expiry and the person
     was never signed out (5.5, 3.4).
+44. Lose the join reply — kill the network as `POST /v1/auth/join` is sent — then
+    restore it and retry the same ticket with the same address inside two minutes:
+    the answer is `200` with `Idempotency-Replay: true` carrying the first
+    attempt's session and tokens, the roll shows one application, the ticket has
+    consumed one place, and the phone lands on the Waiting screen. Repeat with the
+    retry after the window: the answer is `409 EMAIL_IN_USE`, the app says the
+    application is already on the roll, and still only one place has been consumed
+    (§16.46 rule 4).

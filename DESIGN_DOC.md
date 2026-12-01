@@ -9264,6 +9264,14 @@ device, one use.**
    accepts for `previous_issued`: a live token exists in a second column for two
    minutes, and that column is treated as a secret. Any other arrival — outside
    the window, or with a different `deviceLabel` — is rule 5's ordinary `401`.
+   **Reused 1 December 2026 (§16.46 rule 4):** the room door has the same failure
+   and takes the same window — a repeated `POST /v1/auth/join` inside 120 seconds
+   of the commit returns the admission's session body — but its key is the ticket
+   code with the **address**, not a label, because at a door the identity is the
+   address the person typed and a new label is the same person on a phone whose
+   name nobody has chosen yet. The reasoning is otherwise this rule's: a lost
+   answer is a lost answer, and a second appearance of a printed door is evidence
+   of reading rather than of theft.
    **A spent grant is not a spent refresh token, and its replay revokes
    nothing.** A refresh token is a secret whose second appearance is evidence of
    theft; a grant is printed above a name and photographed at a table, so its
@@ -9599,7 +9607,24 @@ the attestation the paper sign-in sheet has always used.
    data-modifying statement would be shorter and worse: it buries the lock and the
    order of the writes inside a `WITH` clause, where the next reader cannot check
    them. The response is D-056's session body, `201` with `Location`, through the
-   same token pipeline as any refresh.
+   same token pipeline as any refresh. **Amended 1 December 2026 — the admission
+   is replayable for 120 seconds.** The commit above is not an acknowledgement: a
+   reply lost after it would leave a counted place, an account, a pending session
+   and a phone holding none of it, and every retry refused, because the address
+   now has an identity (rule 8) and a full ticket is `403 JOIN_CLOSED`. So a
+   repeat of the same request with the same `ticket` and the same `email`,
+   arriving within 120 seconds of the commit, is not a second admission: it
+   consumes no use, writes no second account and no second session, and answers
+   `200 OK` with `Idempotency-Replay: true` and **the first attempt's session
+   body** — the same session and the same tokens (§16.45 rule 4's grace, applied
+   to the door as §16.23 rule 6 applies it to the refresh). The key is the code
+   and the address, and deliberately not the `deviceLabel`: a grant is a personal
+   credential, so a second label there is a second device, whereas a door admits
+   an identity the person typed, so the same address on a new label is the same
+   person recovering a phone that never landed. The pair is held beside the
+   pending session it replays for those 120 seconds and cleared after them, under
+   the treatment §16.23 already accepts for `previous_issued`; the sweep that
+   removes an expired application (§16.39 rule 12) removes it too.
 
 5. **The session exists before the approval and reaches nothing.** `GET /v1/me`
    and the session routes answer; every other authenticated route answers
@@ -9651,7 +9676,13 @@ the attestation the paper sign-in sheet has always used.
    November 2026 (D-081, §16.48):** an address that already has an identity is
    refused here and belongs at the sign-in door, where a `removed` membership can
    be brought back and a live one can be given a device; neither is a dead end,
-   and the message a person sees must say which door is theirs.
+   and the message a person sees must say which door is theirs. **Amended
+   1 December 2026:** a repeat of the same address on the same ticket inside rule
+   4's 120-second window is not this refusal — it is that rule's replay — so the
+   person whose reply was lost is never told that their own admission belongs to
+   somebody else. Outside the window the refusal stands, and it is a route rather
+   than a wall: their application is on the roll, approval makes them a member,
+   and the code 7.14 offers then brings the phone in.
 
 9. **A ticket's refusals may say what happened.** A closed, expired, revoked,
    exhausted or unknown ticket answers `403 JOIN_CLOSED` with one message, because
