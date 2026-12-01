@@ -670,7 +670,9 @@ clock, and must not present the expiry as a failure of theirs.
 a registration completes, a denial or an expiry is read, or the person leaves the
 screen deliberately; it is never used for another request and never written to a
 log or a crash report (9.11, C4). A relaunch before any of those resumes the same
-wait; a relaunch after them starts at the entry screen.
+wait. After a denial, an expiry, or a deliberate exit, a relaunch starts at the entry
+screen. After a session arrives or a registration completes, a relaunch resumes that
+session (9.17).
 
 ## C10 — Non-requirements
 
