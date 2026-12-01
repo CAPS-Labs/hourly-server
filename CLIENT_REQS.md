@@ -244,7 +244,7 @@ rather than a reading each error table may invent; 7.12's `401` row is an
 instance of it, not the statement of it. A screen that signs out on the first
 `401` signs a working administrator out several times a day.
 
-## C6 — Device list
+## C6 — Your phone and your account
 
 6.1 `GET /v1/auth/sessions` is a first-class screen: device label, created,
 last refreshed, and which entry is the current device.
@@ -254,6 +254,50 @@ lever on a lost phone, so it must be reachable in two taps from the app's home
 surface, not buried in settings.
 
 6.3 Signing out locally is the same act applied to the current session.
+
+### Your account
+
+6.4 **Two fields and no more.** The account screen shows `displayName` and
+`email`, both the person's to change, with the role as read-only text. It offers no
+way to change a role, a membership status or an approval: `PATCH /v1/me` takes
+those two fields and answers `400 VALIDATION_FAILED` with `UNKNOWN_FIELD` for
+anything else (§16.54 rules 1 and 2). The screen holds the device list (6.1) and
+sign-out (6.3) beside them, because a person looking for "my account" is looking
+for all three. It is a member screen — a pending application reaches no business
+route (§16.46 rule 5), so 9.8's Waiting screen is the only "about me" a pending
+person sees.
+
+6.5 **A rename is one field, and it takes effect everywhere.** The app sends only
+the changed field and renders `200`'s body as the new truth. No version, no
+confirmation dialog, last write wins (§16.54 rule 2, D-087): a rename is not a
+decision worth a modal. Every other screen and every report reads the new name
+afterwards, because the display name is read rather than copied onto entries
+(§16.54 rule 5) — so the app must not keep its own cached copy for the roll or a
+report.
+
+6.6 **An address change is a claim, and the answer is the server's.** Nothing is
+verified: the instance never sends to an address (C10), so the app must not say
+"check your inbox". `409 EMAIL_IN_USE` keeps the old address in the field, shows
+9.5's words, and offers no retry of the same value. On success the session
+survives, because a session names the person and never the address (§16.54 rule
+4): the app must not sign out or re-enrol, and must say plainly that the new
+address is now the way in at every door — the sign-in ticket, the access request
+and the join refusal all match on it.
+
+6.7 **No undo, no history, no notification.** A profile edit writes one `updated`
+audit row and raises nothing (D-087), so the screen offers no "restore the old
+name" and the person receives no message about their own act. The app must not
+promise an undo the server cannot honour.
+
+6.8 **Empty is refused before it is sent.** `displayName` is 1–100 characters
+after trimming and `email` needs one `@` and no more (9.5's test); Save is
+disabled on an empty name rather than letting the server answer
+`400 VALIDATION_FAILED`.
+
+6.9 **An edit is not queued.** Offline, the typed value stays in the field with
+"not saved yet" beside it, and the stored value is what the rest of the app shows
+until the write is accepted. A profile write is not one of 5.4's queued entries,
+and the screen must never report a change the server has not taken.
 
 ## C7 — Administrator screens
 
