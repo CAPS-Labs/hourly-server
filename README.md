@@ -97,7 +97,9 @@ is authoritative.
 
 - **Errors** use the custom envelope with a machine-readable `code` (§16.4), e.g.
   `409 VERSION_MISMATCH`, `409 DATE_NOT_ELIGIBLE`, `409 INVALID_TRANSITION`,
-  `400 DATE_IN_FUTURE`, `401 UNAUTHENTICATED`, `413 EXPORT_TOO_LARGE`.
+  `401 UNAUTHENTICATED`, `413 EXPORT_TOO_LARGE` — and the field codes those
+  statuses carry, listed with their path in `details.errors[]`, such as
+  `400 VALIDATION_FAILED` carrying `DATE_IN_FUTURE`.
 - **Lists** all share `{ items, nextCursor, pageSize }` with a fixed keyset order and
   an opaque signed cursor; no `total` in any list body (D-037, D-038, D-040, D-054).
 - **Writes** return the changed resource; creates are `201` + `Location`, replays
