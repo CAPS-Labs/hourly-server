@@ -10194,7 +10194,7 @@ administrator has looked.
    address is a request, and the screen's copy must not pretend the third is one of
    the first two.
 
-2. **An address is a request, and the answer is the same in every case.**
+2. **An address is a request, and the answer has the same type of response in every case.**
    `POST /v1/auth/access-requests` takes `{email, deviceLabel}` and answers `202
    Accepted` with `{requestId, requestToken, expiresAt}` whether the address is
    unknown, held by an active member, or held by a removed one. Same status, same

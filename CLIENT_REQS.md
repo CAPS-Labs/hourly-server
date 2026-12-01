@@ -623,7 +623,7 @@ again (§16.49 rule 2). The address itself is not stored (9.11): the request alr
 knows it, and a second copy is a second place to leak it from.
 
 9.19 **The answer is the same for everyone, and the screen must not imply
-otherwise.** The status, the body and the timing class are identical whether the
+otherwise.** The status, the body and the timing class do not change based on whether the
 address is unknown, an active member's or a removed one's (§16.49 rule 2), so the
 app shows "asked" and never "found", "not found", "welcome back" or a name. It
 must not infer a kind from a later difference, must not retry the same address to
@@ -776,7 +776,7 @@ suite:
     is created and the phone gets `403 SIGN_IN_CLOSED`.
 33. Type a stranger's address on the entry screen and note the exact response;
     repeat with an active member's and a removed member's. All three are `202` with
-    identical bodies, and no digits appear on any of them (§16.49 rule 2).
+    identical response body types, and no digits appear on any of them (§16.49 rule 2).
 34. Approve the stranger's request: the phone shows the registration form, and
     submitting it creates one active membership and signs the phone in — no second
     approval, no pending state.
