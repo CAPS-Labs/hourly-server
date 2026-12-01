@@ -378,11 +378,24 @@ in the room rather than against a name whoever holds the phone typed. Approve
 that phone; the app must say "collecting on their phone" rather than implying the
 administrator received anything. Deny closes the request and the row leaves.
 
-7.14 **The code, from any row.** Either section offers the written code option, which
-mints a grant, following the configured time limits, and shows it full-screen with the twelve
-characters. It is the fallback for a phone that cannot scan, cannot sign in, or is
-not in the room — and it is the one action that always works, so it must never be
-buried.
+7.14 **The code, from any row that has a person behind it.** Both sections offer the
+written code option on every row whose person already holds a membership here: an
+**active** one, for a new device or someone who is not in the room, or a **removed**
+one, which is a rejoin grant that recreates the membership when it is redeemed
+(§16.49 rule 4). Either way the app mints a grant, following the configured time
+limits, and shows it full-screen with the twelve characters. It is the fallback for
+a phone that cannot scan or cannot sign in, and it must never be buried, because it
+is the only action left when the person has no working phone at all.
+
+Two rows carry no code, and each has its own way in. A **pending application** holds
+a pending session already (§16.46 rule 5) and approval is what unlocks it, so the
+typed path is the join ticket's own twelve characters (7.6) and the room path issues
+no grant at all (7.3). A **new volunteer** at the sign-in door has no account for a
+grant to be bound to (§16.45 rule 1 binds one to a person); approving authorises
+their registration, and they finish signing up on the phone that asked (§16.49
+rule 4). Offering either of them a code would be the one thing this screen must not
+do: a button that mints nothing, or a credential for an identity that does not
+exist.
 
 
 ### Access requests, from the administrator's chair
