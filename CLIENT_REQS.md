@@ -804,9 +804,12 @@ suite:
     shows that session alive (§16.23 rule 6). Repeat with the retry arriving after
     two minutes: the app sends nothing at all, so the session is not revoked by a
     reuse, and the person is shown the enrollment screen (5.2).
-42. Kill the app the instant a refresh answers, then relaunch: the new pair is
-    present, no request carries the old token, and the device list shows one
-    session rather than two (5.2).
+42. Kill the app after a refresh answers but before the atomic keystore write,
+    then relaunch within 120 seconds: the old pair is still present, the app
+    retries the same refresh token, the answer is `200` with the same pair, and
+    the device list shows one session (5.2). Repeat with the kill after the
+    write: the new pair is present, no request carries the old token, and the
+    device list shows one session rather than two (5.2).
 43. Shorten both limits before enrolling — say 120 days absolute and 90 idle — and
     confirm the app shows those numbers rather than 400 and 180: the renewal offer
     appears thirty days before the absolute deadline (day 90), the idle banner at
