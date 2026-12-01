@@ -4185,9 +4185,9 @@ error, and it returns nothing about the person.
 3. **The access token is a signed JWT lasting 30 minutes**, carrying `sub` (user id), `sid` (session id), `iat` and `exp`, and **nothing about permission**: no role, no grant list, no projects. Authorization is re-evaluated per request from the database (§4.5), so a revoked grant or a changed role takes effect on the next call rather than whenever a token happens to expire.
 4. **The refresh token is opaque, single-use and rotating.** 32 random bytes, base64url, stored only as a SHA-256 hash. Every successful refresh mints a new access token *and* a new refresh token, and spends the old one. A refresh response is the only place a refresh token is ever issued.
 5. **The session is bounded twice.** An **idle limit of 180 days**: 180 consecutive days without a successful refresh ends it. An **absolute limit of 400 days** from creation: no amount of use extends it. (**Amended 28 November 2026, D-078, §16.45** — the original numbers were 90 and 180, chosen while a password was still the working assumption.) Either limit ends the session with `401 UNAUTHENTICATED`. Both are deployment configuration with these defaults; an instance may shorten either, and may not raise either ceiling.
-6. **A spent refresh token is replayed for 120 seconds, not punished.** After a rotation the previous hash and the pair it produced are kept for 120 seconds. A refresh arriving with the previous token inside that window returns **that same pair** — identical tokens, identical expiry — with `200 OK` and `Idempotency-Replay: true` (D-055's signal, reused rather than reinvented). No new rotation, no new session. Outside 120 seconds, presenting a spent token is treated as theft: the session is revoked and every token descended from it dies. The honest client sees one `401` and signs in; the thief's copy is already dead.
+6. **A spent refresh token is replayed for 120 seconds, not punished.** After a rotation the previous hash and the pair it produced are kept for 120 seconds. A refresh arriving with the previous token inside that window returns **that same pair** — identical tokens, identical expiry — with `200 OK` and `Idempotency-Replay: true` (D-055's signal, reused rather than reinvented). No new rotation, no new session. Outside 120 seconds, presenting a spent token is treated as theft: the session is revoked and every token descended from it dies. The honest client sees one `401` and signs in; the thief's copy is already dead. **Reused 1 December 2026 (§16.45 rule 4):** redeeming a spent enrolment grant gets the same window, the same `200 OK`, the same `Idempotency-Replay: true` and the same returned pair, because a lost answer is a lost answer whatever was being answered. One term differs, and deliberately: outside the window a spent grant revokes nothing. A refresh token is a secret whose reappearance is evidence of theft; a grant is printed above a name and photographed, so its reappearance is evidence of reading — and revoking on it would let whoever holds the card end the session of the person who redeemed it.
 7. **`sid` is checked on every request.** A correctly signed, unexpired access token is not sufficient: the row named by `sid` must exist, must not be revoked, and must be inside both limits. Otherwise `401`. This is what makes Marcus's lost phone stop within one request instead of within 30 minutes, and it is why a short access token does not have to be the only defence.
-8. **Every authentication failure looks identical.** A spent, expired or unknown enrolment grant, an expired access token, a revoked session and a reused refresh token all return `401 UNAUTHENTICATED` with the same envelope and no further detail; `WWW-Authenticate: Bearer` is present for standards compliance. **Amended 28 November 2026 (D-078, §16.45):** there is no address to look up and no dummy hash to compare, so the uniform answer is a property of the route rather than a mitigation inside it. This also answers the question §16.20 left open about `429` at enrolment: D-053's per-address bucket is applied *before* the credential is examined, so a blocked address receives `429` with `Retry-After` whether or not the account exists.
+8. **Every authentication failure looks identical.** A spent, expired or unknown enrolment grant, an expired access token, a revoked session and a reused refresh token all return `401 UNAUTHENTICATED` with the same envelope and no further detail; `WWW-Authenticate: Bearer` is present for standards compliance. **Amended 28 November 2026 (D-078, §16.45):** there is no address to look up and no dummy hash to compare, so the uniform answer is a property of the route rather than a mitigation inside it. This also answers the question §16.20 left open about `429` at enrolment: D-053's per-address bucket is applied *before* the credential is examined, so a blocked address receives `429` with `Retry-After` whether or not the account exists. **Amended 1 December 2026:** a spent enrolment grant inside §16.45 rule 4's 120-second replay is answered `200` from the stored pair rather than `401`; every arrival that is not that replay is one of the failures above and keeps this one answer.
 9. **Sessions are a resource the person can see and end.** `GET /v1/auth/sessions` lists them in a D-054 list body (`items`, `nextCursor`, `pageSize`) with `id`, `deviceLabel`, `createdAt`, `lastRefreshedAt` and `current`; `DELETE /v1/auth/sessions/{id}` ends one and returns `204 No Content` under D-055's deletion rule. **Signing out is that same route.**    There is no separate sign-out verb, because a sign-out and a remote
    revocation do exactly the same thing to the same row. An ended session
    stays visible for 30 days and is then deleted with its refresh-token
@@ -7373,7 +7373,7 @@ made by a migration, a console or a future route nobody has written yet.
 | `notifications` | `id`, `recipient_id`, `type`, `subject_id`, `subject_version`, `created_at`, `read_at` | `type` in D-068's thirteen; unique `(recipient_id, type, subject_id, subject_version)`; `recipient_id` foreign key `RESTRICT` | exactly once per act (D-068 rule 5), and a mailbox that cannot outlive the person it was addressed to |
 | `audit_log` | `id`, `at`, `actor_id`, `entity_type`, `entity_id`, `action`, `request_id`, `reason`, `changes` | `entity_type` in D-067's nine; `action` in D-067's eleven plus `export`, `import`, `enrolment_issued`, `enrolled`, `join_ticket_opened`, `join_ticket_revoked` `self_registered`, `sign_in_requested` and `signed_in` — twenty in all (§16.34 rule 8); `actor_id` foreign key `RESTRICT`; **no** foreign key on `entity_id`; `UPDATE` and `DELETE` revoked from the application role | insert-only is a privilege, not a promise (D-067 rule 3); the entity id is polymorphic, so no key can hold it |
 | `sessions` | as §16.23 sketched them | `user_id` foreign key `RESTRICT`; `revoked_at` as a tombstone; no membership check | a session outlives nothing and ends its own way; whether the membership is still active is a per-request check, not a column |
-| `enrolment_grants` | `id`, `user_id`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `consumed_at`, `attempt_count` | unique `code_hash`; both user columns foreign key `RESTRICT`; `expires_at > created_at`; `attempt_count` between 0 and 5 | the row is a credential in transit (§16.45, D-078), so the engine holds its shape: a hash cannot repeat, the window must run forwards, and a grant cannot claim more attempts than the five that void it. What it cannot hold — that redemption consumes the row exactly once, and that an expired grant is refused — belongs to the redeeming statement, which does both in one transaction |
+| `enrolment_grants` | `id`, `user_id`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `consumed_at`, `attempt_count`, `redeemed_device_label`, `redeemed_issued` | unique `code_hash`; both user columns foreign key `RESTRICT`; `expires_at > created_at`; `attempt_count` between 0 and 5; `redeemed_device_label` only where `consumed_at` is set | the row is a credential in transit (§16.45, D-078), so the engine holds its shape: a hash cannot repeat, the window must run forwards, and a grant cannot claim more attempts than the five that void it. What it cannot hold — that redemption consumes the row exactly once, and that an expired grant is refused — belongs to the redeeming statement, which does both in one transaction. **Added 1 December 2026 (§16.45 rule 4):** the pair a redemption produced is kept in `redeemed_issued` beside the label that asked for it, for the 120 seconds in which a lost reply may be retried; `consumed_at` is the clock that bounds them and no index reads either column, so the inventory is unchanged |
 | `join_tickets` | `id`, `purpose`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `max_uses`, `used_count`, `revoked_at` | `purpose IN ('join','sign_in')`; unique `code_hash`; `issued_by_user_id` foreign key `RESTRICT`; `expires_at > created_at`; `max_uses` between 1 and 100; `used_count` between 0 and `max_uses`; `revoked_at` only ever set forwards | the row is a door, not a credential (§16.46, D-079): a hash cannot repeat, the window must run forwards, and the counter cannot claim more admissions than the headcount. What it cannot hold — that a use is counted in the statement that mints the person — belongs to the claim transaction |
 | `access_requests` | `id`, `intent`, `ticket_id`, `user_id`, `email`, `device_label`, `request_token_hash`, `match_code`, `created_at`, `expires_at`, `decided_at`, `decided_by_user_id`, `decision` | `intent IN ('sign_in','rejoin','sign_up')`; unique `request_token_hash`; `ticket_id` and `user_id` foreign key `RESTRICT`; `decision IN ('pending','approved','denied')`; `decided_at` and `decided_by_user_id` set together; `match_code` four digits; `ticket_id` and `match_code` null together | the row is a request, not a session (§16.47, D-080; §16.49, D-082): the token names one phone, the match code names one row to a human **and exists exactly where there is a room to compare it in**, and a decision cannot be undated or attributed to nobody |
 
@@ -9233,12 +9233,50 @@ device, one use.**
 4. **Single use, five attempts, then void.** Redemption is one statement: the
    row is consumed in the same transaction that mints the session, so a dropped
    connection cannot spend a grant without producing a token. A fifth wrong
-   attempt voids the row outright rather than allowing a sixth.
+   attempt voids the row outright rather than allowing a sixth. **Amended
+   1 December 2026 — a spent grant is replayed for 120 seconds, not punished.**
+   Single use is a statement about the write, and the write and the answer are
+   not the same event: the transaction commits and the reply is then lost to a
+   tunnel, a killed app, or a phone that changed networks between send and
+   receive. The row is spent, the session exists, and the person holds neither —
+   so the grant is used up and nobody can sign in, which is the one outcome the
+   design cannot leave standing. The grace is §16.23 rule 6's, applied to the
+   credential that has the same failure: a second `POST /v1/auth/enrol` carrying
+   **the same code and the same `deviceLabel`**, arriving within 120 seconds of
+   `consumed_at`, is not a redemption attempt. It increments no counter, voids
+   nothing, writes no second `enrolled` row (rule 13), and answers `200 OK` with
+   `Idempotency-Replay: true` and **that same pair** — the same session, the
+   same access and refresh tokens, the same expiries — with D-055's signal
+   reused here as §16.23 rule 6 reuses it there. The pair is held in two columns
+   beside the grant, `redeemed_device_label` and `redeemed_issued`, for those 120
+   seconds and cleared after them, under the at-rest treatment §16.23 already
+   accepts for `previous_issued`: a live token exists in a second column for two
+   minutes, and that column is treated as a secret. Any other arrival — outside
+   the window, or with a different `deviceLabel` — is rule 5's ordinary `401`.
+   **A spent grant is not a spent refresh token, and its replay revokes
+   nothing.** A refresh token is a secret whose second appearance is evidence of
+   theft; a grant is printed above a name and photographed at a table, so its
+   second appearance is evidence that somebody read the card. The session the
+   first redemption minted belongs to the device that redeemed it and is ended
+   from the device list (§16.23 rule 9), never by a stranger who has the card.
+   Binding the replay to the label is what keeps one grant on one device: the
+   honest retry is the same phone resending the label it already typed, a reader
+   of the card has the code and not the label, and a reader who has both would
+   have had the code before the person did and could have redeemed it first. The
+   residual is stated rather than hidden: two devices sending the same twelve
+   characters with the same label inside those two minutes share one session,
+   and ending it from the device list ends both.
 5. **Every failure is the same `401`.** Spent, expired, unknown and
    wrong-therefore-void all return `401 UNAUTHENTICATED` with no detail, under
    §16.23 rule 8. There is no address to look up, so the uniform answer is a
    property of the route rather than a mitigation inside it, and there is no
-   dummy hash to compare.
+   dummy hash to compare. **Amended 1 December 2026:** rule 4's replay is the
+   one answer to a spent code that is not a `401`, and it is not a failure — it
+   returns the result of a redemption that has already happened, so it discloses
+   nothing the code itself did not carry. Everything that is not a replay keeps
+   the single answer: spent beyond the window, spent under another label,
+   expired, unknown and voided by the fifth wrong attempt remain
+   indistinguishable, in one envelope, at one status.
 6. **The QR carries the address as well as the code, and the name travels on the
    card.** `hourly-enrol:1?host=pantry.example&code=K7M2QX4B9RTD`. §16.17 requires
    the app to show the host before any credential is sent, so scanning pre-fills

@@ -74,9 +74,30 @@ opaque identifier.
 new one." The app must not attempt to distinguish the causes, because the server
 does not.
 
-2.5 A failure that is not a `401` (no network, timeout, `5xx`) leaves the grant
-**unspent** and offers retry with the same code. The app must not discard the
-code on a transport failure.
+2.5 A failure that is not a `401` (no network, timeout, `5xx`) is an **unknown**
+outcome, not an unspent grant: the server may have committed the redemption and
+the reply been lost on the way back. The app keeps the code and retries it, with
+the `deviceLabel` it sent the first time. The label is generated once for the
+enrolment and reused across retries, never regenerated per request; no
+idempotency key is sent, because the route has none and the code is the identity
+(§16.45 rule 4).
+
+A retry within 120 seconds of the server's commit answers `200 OK` with
+`Idempotency-Replay: true` and the same session and the same tokens the first
+attempt produced. **That is a success**: pass it to the ordinary token path
+(5.1), and do not treat a `200` where a `201` was expected as a failure, nor
+count a replay as a second enrolment.
+
+Retry at once — on the next foreground, on the network returning, or on the
+person tapping retry — because the window runs from the commit, not from the
+retry. Later than that, or under a different label, the answer is 2.4's single
+`401`, and the app must not read it as "the code was wrong": this phone's own
+lost request may have spent it. Where an earlier attempt failed in transport,
+that `401` is shown with the way out beside it — a new grant from the
+coordinator (7.1), a transfer grant from the person's own old phone (3.4), or a
+sign-in ticket (C9) — and never as the same retry again, which cannot succeed.
+The app must not discard the code on a transport failure, and must not present
+the loss as an attack on the person.
 
 2.6 A `429` is shown as "Too many attempts; wait and try again", with the
 `Retry-After` delay respected.
@@ -471,9 +492,15 @@ suite:
 1. Scan a QR, confirm the host, and land in the app with a working session whose
    first screen names the account it became (2.2).
 2. Type the same code with lower case and hyphens removed, and succeed.
-3. Reuse a spent code and see the single "cannot be used" message.
-4. Kill the network mid-enrolment, restore it, retry the same code, and succeed
-   without a new grant.
+3. Reuse a spent code once two minutes have passed, and again at once with a
+   different device label: each shows the single "cannot be used" message, and
+   the session the first redemption created is still listed and still working.
+4. Lose the redemption's reply — kill the network as it is sent — then restore
+   it and retry the same code with the same label inside two minutes: the answer
+   is `200` with `Idempotency-Replay: true`, carrying the first attempt's session
+   and tokens, the device list shows one session rather than two, and no new
+   grant is needed. Repeat after the window and confirm 2.4's single `401` with
+   its way out offered, and the first session still working.
 5. Force an Android backup and restore onto a second device: the app must be
    signed out, not signed in.
 6. Delete and reinstall on iOS: the app must be signed out.
