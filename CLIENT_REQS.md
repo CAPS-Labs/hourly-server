@@ -45,9 +45,25 @@ app refuses a redirect to a different host on an authenticated request.
 - **Type.** Twelve characters accepted case-insensitively, with `I`/`L` read as
   `1`, `O` as `0` and `U` as `V`, hyphens and spaces ignored, paste accepted.
 
-2.2 The confirmation screen shows **the host and the person's display name**
-before the code is sent: "Sign in as Dee Okafor at pantry.example". This is the
-app's defence against a mislaid or shoulder-surfed printout and is required.
+2.2 **The host is confirmed before the code is sent, and the name immediately
+after.** The payload carries the host and not the person, so the confirmation
+screen reads "Connect to pantry.example" — §16.17's requirement, and all the app
+can honestly show. A name before redemption would need a route answering "whose
+grant is this code" without spending it, and the API has none (§16.45 rule 6).
+
+The name is shown twice, either side of the request. **Before** it, on the
+artifact: the issuing screen renders "Dee Okafor · pantry.example" above the code
+(§3.3), so the card, its photograph and its printout say who they are for, and a
+mislaid or shoulder-surfed one is caught by whoever reads it. **After** it, on the
+phone: once `POST /v1/auth/enrol` answers, the app calls `GET /v1/me` and its
+first screen reads "Signed in as Dee Okafor at pantry.example", with a sign-out
+offered on that screen for the case where the name is not the person holding the
+phone.
+
+Neither check is a proof of identity, and the second must not delay the session:
+it runs beside the queue's first load, not before it, and a failed `GET /v1/me`
+is the ordinary offline case rather than a reason to treat the enrolment as
+having failed.
 
 2.3 `POST /v1/auth/enrol` carries `{code, deviceLabel}`. The `deviceLabel` is
 something a person would recognise in a device list — "Pixel 8 — Dee", not an
@@ -78,6 +94,13 @@ PDF, no print pipeline.
 printing. A coordinator will photograph the screen and send it over a messaging
 app whether or not that is designed for; the screen should say plainly that the
 code is single use and expires after the configured time period.
+
+The screen carries **the name of the person the grant is for**, above the code:
+"Dee Okafor · pantry.example". It comes from the issue response, which already
+answers `{code, expiresAt, user}` (§16.45 rule 7), and the app must render it:
+the artifact is the only place a name can appear before the code is spent (§2.2).
+A grant shown as a bare code is a bug — two of them on one table are
+indistinguishable, and the person holding the wrong one has nothing to compare.
 
 ### Adding a device from an old one
 
@@ -445,8 +468,8 @@ that may wait a day.
 These are the assertions that prove the feature, not a substitute for a test
 suite:
 
-1. Scan a QR, confirm the host and name, and land in the app with a working
-   session.
+1. Scan a QR, confirm the host, and land in the app with a working session whose
+   first screen names the account it became (2.2).
 2. Type the same code with lower case and hyphens removed, and succeed.
 3. Reuse a spent code and see the single "cannot be used" message.
 4. Kill the network mid-enrolment, restore it, retry the same code, and succeed

@@ -9186,10 +9186,10 @@ falls in a puddle in October. Nadia, who coordinates, has no IT support and no
 email server.
 
 - Dee is enrolled at the same table where her membership is approved. Nadia
-  shows her a QR on the induction sheet; Dee scans it with the app she has just
-  installed, sees "Sign in as Dee Okafor at pantry.example", taps once, and is
-  working. She never sets a password, never receives an email, and never thinks
-  about it again.
+  shows her a QR on the induction sheet, with her name printed above the code;
+  Dee scans it with the app she has just installed, confirms the host, taps once,
+  and the phone answers "Signed in as Dee Okafor". She never sets a password,
+  never receives an email, and never thinks about it again.
 - Priya's app has been closed for three months. Nothing has expired, because
   the idle limit is 180 days and no credential was ever stored anywhere but her
   phone's keystore. She opens the app and the queue drains.
@@ -9239,13 +9239,26 @@ device, one use.**
    §16.23 rule 8. There is no address to look up, so the uniform answer is a
    property of the route rather than a mitigation inside it, and there is no
    dummy hash to compare.
-6. **The QR carries the address as well as the code.**
-   `hourly-enrol:1?host=pantry.example&code=K7M2QX4B9RTD`. §16.17 requires the
-   app to show the host before any credential is sent, so scanning pre-fills the
-   address and the app displays it — with the person's display name — for
-   confirmation before the code leaves the device. Dee sees whose account she is
-   about to become, which is the cheapest defence there is against a
-   shoulder-surfed or mislaid printout.
+6. **The QR carries the address as well as the code, and the name travels on the
+   card.** `hourly-enrol:1?host=pantry.example&code=K7M2QX4B9RTD`. §16.17 requires
+   the app to show the host before any credential is sent, so scanning pre-fills
+   the address and the app displays it for confirmation before the code leaves the
+   device. The display name cannot stand beside it there: no route answers "whose
+   grant is this code" without spending the grant, and none should be added —
+   rule 4's five-attempt void bounds guessing at redemption, and a lookup that
+   answered before spending would be an enumeration oracle that void does not
+   cover. The name is therefore shown twice, either side of the request, and
+   neither showing costs a route. **Before** it, on the artifact (CLIENT_REQS
+   §3.3): the issue response already carries `user`, so the QR card, its
+   photograph and its printout read "Dee Okafor · pantry.example", and the mix-up
+   the old confirmation was for — two cards on one table — is caught by reading
+   them. **After** it, on the phone (CLIENT_REQS §2.2): redemption answers with
+   the session, the app calls `GET /v1/me`, and the first screen reads "Signed in
+   as Dee Okafor at pantry.example" with a sign-out offered there, so a code taken
+   from the wrong card is named and undone within seconds rather than discovered
+   at the first entry. Neither is a proof of identity — the grant's binding is
+   `user_id` (rule 1), and rule 8 is what keeps it on an approved membership — and
+   the confirmation is a check on a mistake, not on an attacker.
 7. **Four routes, and only one of them is unauthenticated.**
    `POST /v1/auth/enrol` takes `{code, deviceLabel}` and returns D-056's session
    response. `POST /v1/enrolment-grants` takes `{userId}` and returns
