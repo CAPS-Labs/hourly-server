@@ -288,13 +288,14 @@ showing a stale roll as if it were current.
   expiry shows as the closed state of 7.8.
 
 7.12 **Every refusal this screen can receive.** An administrator's actions are
-privileged writes, so each code has one reading and one response; none of them is
-retried blindly.
+privileged writes, so each code has one reading and one response. None of them is
+retried blindly: the `401` is the one retry, and a refresh before it is what makes
+it safe rather than blind.
 
 | Code | What it means here | What the screen does |
 |---|---|---|
 | `400 VALIDATION_FAILED` | The app sent something the contract forbids: a headcount over 100, a life outside 10 minutes to 4 hours, a status other than `active` | A client bug. Show the field errors from `details.errors`; never a generic failure |
-| `401 UNAUTHENTICATED` | The session ended mid-ticket | Sign out and re-enrol (C2). Unsent approvals are lost, which is right: a decision needs a live administrator |
+| `401 UNAUTHENTICATED` | The access token expired mid-ticket, or the session ended | Refresh once (5.2), then replay the same write once. Only a refresh the server refuses is the end of the session: sign out (C2) and say on the roll which rows were left undecided, never showing an unsent decision as approved. An approval the first attempt did land answers `409 INVALID_TRANSITION`, which check 21 reads as approved |
 | `403 FORBIDDEN` | Not an administrator, or the row is outside the caller's scope | Remove the controls after it. Retrying cannot help and the screen should not have offered them |
 | `404 NOT_FOUND` | The row is stale: deleted, swept, or decided on another device | Refresh silently and drop the row. No error, no toast |
 | `409 ALREADY_A_MEMBER` | Returned to the **volunteer**, never to this screen | Never surfaces here. If the org state changed, the roll shows the "already a member" row of 7.11 |
