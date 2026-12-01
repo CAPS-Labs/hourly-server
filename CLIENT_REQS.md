@@ -612,6 +612,66 @@ at all, a scanned ticket offers its door, a code redeems, and the address alone
 comes last — it is the only input that needs a person to look, and the only one
 that may wait a day.
 
+### The address alone
+
+9.18 **One field, and a request the app keeps.** With no ticket and no code, the
+address typed on the entry screen, with a device label, is sent to
+`POST /v1/auth/access-requests` and nothing else is. The `202` carries
+`{requestId, requestToken, expiresAt}`, and all three go to the Keychain beside
+nothing else, so a relaunch resumes the wait instead of asking for the address
+again (§16.49 rule 2). The address itself is not stored (9.11): the request already
+knows it, and a second copy is a second place to leak it from.
+
+9.19 **The answer is the same for everyone, and the screen must not imply
+otherwise.** The status, the body and the timing class are identical whether the
+address is unknown, an active member's or a removed one's (§16.49 rule 2), so the
+app shows "asked" and never "found", "not found", "welcome back" or a name. It
+must not infer a kind from a later difference, must not retry the same address to
+see whether the answer changes, and must not tell the person to try another
+address — each of those rebuilds the roster the uniform answer exists to hide.
+
+9.20 **Waiting is a poll with a floor.** `GET /v1/auth/access-requests/{id}`,
+carrying the request token, is read on foreground and no faster than every 5
+seconds — 9.16's rule and 9.17's floor. `202` means keep waiting and is the normal
+state: not an error, not a reason to retry faster, and not a reason to clear the
+token. A transport failure keeps the request and retries on the next foreground or
+when the network returns.
+
+9.21 **Approval hands over a credential, never a session** (§16.49 rule 4), so what
+the phone sees depends on what the administrator decided, and the app has one
+answer for each:
+
+- The poll turns to `204`: a new volunteer's registration is authorised. The form
+  opens with the address already known to the server, and `POST
+  /v1/auth/access-requests/{id}/register` submits it once, creating the person, the
+  active membership and the session (9.4's fields, 9.8's waiting rules absent
+  because nothing is pending). A second submission is refused, not repeated.
+- No `204` arrives and no session does either: a member needing a device or a
+  returning member was approved with a **grant** (§16.45 rule 7, §16.49 rule 4),
+  shown as a QR code and twelve characters on the administrator's screen. The
+  person scans it or types it in the code field they are already looking at (C2),
+  and the app must say so rather than waiting for a session the request token can
+  never collect.
+
+9.22 **A denial is a closed door with no explanation.** The poll answers
+`403 SIGN_IN_CLOSED`; the app shows one neutral sentence — "they could not let this
+phone in — ask for a code" — clears the request token, leaves the address field
+empty rather than prefilled, and returns to the entry screen. It must not say why,
+and must not distinguish a denial from an expiry (9.23) or a sweep: the person is
+told nothing the roster knows.
+
+9.23 **An expiry looks like a denial the person can retry.** Past the `202`'s
+`expiresAt`, or after the sweep, the poll is refused as 9.22 is; the app clears the
+request and may offer the entry screen again with a new attempt, which is a new
+request and a new row. It must not hold a waiting state past `expiresAt` on its own
+clock, and must not present the expiry as a failure of theirs.
+
+9.24 **The request token has one job.** It is deleted the moment a session arrives,
+a registration completes, a denial or an expiry is read, or the person leaves the
+screen deliberately; it is never used for another request and never written to a
+log or a crash report (9.11, C4). A relaunch before any of those resumes the same
+wait; a relaunch after them starts at the entry screen.
+
 ## C10 — Non-requirements
 
 - No password entry, change or reset screen; no credential storage of any kind.
