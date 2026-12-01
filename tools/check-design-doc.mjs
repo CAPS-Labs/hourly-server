@@ -214,6 +214,14 @@ const notif = region(/^## 16\.35 /, /^## 16\.36 /);
 if (notif) {
   const types = new Set([...notif.text.matchAll(/`([A-Z][A-Z_]{3,})`/g)].map((m) => m[1]));
   checkClaim('notification types|fixed types', types.size, 'notification types');
+  const bareTypesRe = /\b([A-Za-z]+|\d+)\s+types\b/gi;
+  notif.text.split('\n').forEach((line, i) => {
+    for (const m of line.matchAll(bareTypesRe)) {
+      if (isCountWord(m[1]) && num(m[1]) !== types.size) {
+        fail(notif.from + i, `notification types: text says "${m[0]}" but §16.35 lists ${types.size}`);
+      }
+    }
+  });
   for (const m of doc.matchAll(/D-068's (\w+)/g)) {
     if (isCountWord(m[1]) && num(m[1]) !== types.size) {
       fail(0, `notification types: text says D-068's ${m[1]} but §16.35 lists ${types.size}`);

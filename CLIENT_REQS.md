@@ -77,7 +77,7 @@ PDF, no print pipeline.
 3.3 The issuing screen offers a share sheet and, where the platform supports it,
 printing. A coordinator will photograph the screen and send it over a messaging
 app whether or not that is designed for; the screen should say plainly that the
-code is single use and expires in 48 hours.
+code is single use and expires after the configured time period.
 
 ### Adding a device from an old one
 
@@ -275,8 +275,8 @@ in the room rather than against a name whoever holds the phone typed. Approve
 that phone; the app must say "collecting on their phone" rather than implying the
 administrator received anything. Deny closes the request and the row leaves.
 
-7.14 **The code, from any row.** Either section offers "read them a code", which
-mints a single-use grant for that person and shows it full-screen with the twelve
+7.14 **The code, from any row.** Either section offers the written code option, which
+mints a grant, following the configured time limits, and shows it full-screen with the twelve
 characters. It is the fallback for a phone that cannot scan, cannot sign in, or is
 not in the room — and it is the one action that always works, so it must never be
 buried.
