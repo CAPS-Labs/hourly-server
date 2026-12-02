@@ -7381,7 +7381,7 @@ made by a migration, a console or a future route nobody has written yet.
 | `sessions` | as §16.23 sketched them | `user_id` foreign key `RESTRICT`; `revoked_at` as a tombstone; no membership check | a session outlives nothing and ends its own way; whether the membership is still active is a per-request check, not a column |
 | `enrollment_grants` | `id`, `user_id`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `consumed_at`, `attempt_count`, `redeemed_device_label`, `redeemed_issued` | unique `code_hash`; both user columns foreign key `RESTRICT`; `expires_at > created_at`; `attempt_count` between 0 and 5; `redeemed_device_label` only where `consumed_at` is set | the row is a credential in transit (§16.45, D-078), so the engine holds its shape: a hash cannot repeat, the window must run forwards, and a grant cannot claim more attempts than the five that void it. What it cannot hold — that redemption consumes the row exactly once, and that an expired grant is refused — belongs to the redeeming statement, which does both in one transaction. **Added 1 December 2026 (§16.45 rule 4):** the session body a redemption produced is kept in `redeemed_issued` beside the label that asked for it, for the 120 seconds in which a lost reply may be retried; `consumed_at` is the clock that bounds them and no index reads either column, so the inventory is unchanged |
 | `join_tickets` | `id`, `purpose`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `max_uses`, `used_count`, `revoked_at`, `admitted_address`, `admitted_issued`, `admitted_at` | `purpose IN ('join','sign_in')`; unique `code_hash`; `issued_by_user_id` foreign key `RESTRICT`; `expires_at > created_at`; `max_uses` between 1 and 100; `used_count` between 0 and `max_uses`; `revoked_at` only ever set forwards; `admitted_issued` only where `admitted_at` is set | the row is a door, not a credential (§16.46, D-079): a hash cannot repeat, the window must run forwards, and the counter cannot claim more admissions than the headcount. What it cannot hold — that a use is counted in the statement that mints the person — belongs to the claim transaction. **Added 2 December 2026 (§16.46 rule 4):** the session body an admission produced is kept in `admitted_issued` beside the address that asked for it in `admitted_address`, for the 120 seconds in which a lost reply may be retried; `admitted_at` is the clock that bounds them and no index reads any of the three, so the inventory is unchanged |
-| `access_requests` | `id`, `intent`, `ticket_id`, `user_id`, `email`, `device_label`, `request_token_hash`, `match_code`, `created_at`, `expires_at`, `decided_at`, `decided_by_user_id`, `decision`, `completed_issued`, `completed_at` | `intent IN ('sign_in','rejoin','sign_up')`; unique `request_token_hash`; `ticket_id` and `user_id` foreign key `RESTRICT`; `decision IN ('pending','approved','denied')`; `decided_at` and `decided_by_user_id` set together; `match_code` four digits; `ticket_id` and `match_code` null together; `completed_issued` only where `completed_at` is set | the row is a request, not a session (§16.47, D-080; §16.49, D-082): the token names one phone, the match code names one row to a human **and exists exactly where there is a room to compare it in**, and a decision cannot be undated or attributed to nobody. **Added 2 December 2026 (§16.49 rule 6):** `completed_issued` holds the session body a completed registration produced for the 120 seconds in which a lost reply may be retried; `completed_at` is the commit's clock, which is not `decided_at`; the spend does not clear `request_token_hash`, which stays the row's lookup for its poll and its replay until rule 7 deletes the row, and no index reads either new column, so the inventory is unchanged |
+| `access_requests` | `id`, `intent`, `ticket_id`, `user_id`, `email`, `device_label`, `request_token_hash`, `match_code`, `created_at`, `expires_at`, `decided_at`, `decided_by_user_id`, `decision`, `completed_issued`, `completed_at` | `intent IN ('sign_in','rejoin','sign_up')`; unique `request_token_hash`; `ticket_id` and `user_id` foreign key `RESTRICT`; `decision IN ('pending','approved','denied')`; `decided_at` and `decided_by_user_id` set together; `match_code` four digits; `ticket_id` and `match_code` null together; `completed_issued` only where `completed_at` is set | the row is a request, not a session (§16.47, D-080; §16.49, D-082): the token names one phone, the match code names one row to a human **and exists exactly where there is a room to compare it in**, and a decision cannot be undated or attributed to nobody. **Added 2 December 2026 (§16.49 rule 6):** `completed_issued` holds the session body a completed collection or registration produced, for the 120 seconds in which a lost reply may be retried; `completed_at` is the commit's clock, which is not `decided_at`; the spend does not clear `request_token_hash`, which stays the row's lookup for its poll and its replay until rule 7 deletes the row, and no index reads either new column, so the inventory is unchanged |
 
 **Amended 28 November 2026 (D-082, §16.49):** `sign_in_requests` is renamed
 `access_requests`, its `intent` gains `sign_up`, and it gains `email` and
@@ -8057,8 +8057,15 @@ everything else is fixed by the software.
 13. **A request lives no longer than what admitted it.** A ticket-born request is
     deleted when it is denied, when the ticket that admitted it closes, and when
     the ticket is swept (§16.40 rule 4's ticket predicate), in that order of
-    likelihood; approved and collected, it is deleted as soon as its token is
-    spent, because the session it produced is now a row of its own. An
+    likelihood — except that a collected row is never deleted by any of them
+    before 120 seconds have passed since `completed_at`, so a sweep cannot take
+    it out from under the replay §16.47 rule 6 owes it. Collection is not one of
+    the cases, and the reason is
+    §16.49 rule 6's on the register door: **a spend is a state, not a deletion**,
+    recorded in `completed_at`, so the row and its hash outlive the successful
+    answer, and the body that answer returned is kept in `completed_issued` for
+    those 120 seconds. What the answered request leaves behind is the session, a
+    row of its own; what it must keep is the row and the body the retry reads. An
     address-born request (§16.49) has no ticket, so it lives 48 hours — the
     enrollment grant's window, because the wait is the same wait — and is deleted
     by the sweep when it expires; a decided one is deleted a day after the
@@ -9890,9 +9897,15 @@ for her and read out twelve characters.
    rule 4), because the administrator's tap is the approval in both cases. The volunteer's app collects with
    `POST /v1/auth/access-requests/{id}/session` and `{requestToken}`: `202` while
    pending, `201` with D-056's session body once approved, `403 SIGN_IN_CLOSED`
-   once denied, expired or swept. The token is spent by the successful answer, so
-   a poll may be retried as often as the network requires and still produce
-   exactly one session.
+   once denied, expired or swept. The token is spent by the successful answer — a
+   state recorded in `completed_at`, not a deletion of the row or of its hash —
+   so a collector may be retried and still produce exactly one session: inside
+   120 seconds of the commit the retry answers `200 OK` with
+   `Idempotency-Replay: true` and the body held in `completed_issued`, which is
+   §16.45 rule 4's grace on this door as §16.49 rule 6 applies it to the
+   register, and past that window the answer is `403 SIGN_IN_CLOSED`, the closed
+   door a denial, an expiry and a sweep already share, because the request's
+   answer is over even though its row is not yet gone.
 
 7. **A request lives no longer than its ticket.** Denied, expired, or swept with
    the ticket (§16.39 rule 13). The request token is stored only as a hash and

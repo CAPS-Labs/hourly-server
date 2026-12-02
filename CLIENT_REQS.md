@@ -611,8 +611,12 @@ used for any other request.
 9.17 Collecting a ticket-path session: poll
 `POST /v1/auth/access-requests/{id}/session` on foreground and no faster than
 every 5 seconds. `202` means keep waiting and is not an error; `201` hands the body to the
-same token pipeline as any refresh (C5.1); `403 SIGN_IN_CLOSED` means denied,
-expired or swept — return to the entry screen with "they could not let this phone
+same token pipeline as any refresh (C5.1), and a `201` lost to the network is
+recovered by resubmitting the same request token at once or at the next
+foreground, which inside two minutes answers `200` with `Idempotency-Replay: true`
+and that same body — 9.21's recovery, on this route (§16.47 rule 6);
+`403 SIGN_IN_CLOSED` means denied, expired, swept, or collected and past that
+window — return to the entry screen with "they could not let this phone
 in — ask for a code", which is 7.14's path. The order of the inputs is fixed
 (§16.47 rule 10 as amended by D-082): a live session offers transfer and no screen
 at all, a scanned ticket offers its door, a code redeems, and the address alone
