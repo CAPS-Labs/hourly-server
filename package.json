@@ -15,7 +15,8 @@
       "test": "vitest",
       "test:run": "vitest --run",
       "test:ui": "vitest --ui",
-      "coverage": "vitest run --coverage"
+      "coverage": "vitest run --coverage",
+    "check:docs": "node tools/check-design-doc.mjs"
   },
   "keywords": [],
   "author": "",
