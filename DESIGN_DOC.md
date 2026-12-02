@@ -8164,9 +8164,11 @@ two indexes its deletes need.
    when it has been decided for a day — `decided_at + interval '1 day'`, the day
    §16.39 rule 13 and §16.49 rule 7 both set, and not the retention window's
    months, because the audit keeps the decision and this row is a door rather
-   than a record — and an undecided one at `expires_at`, which is 48 hours out
-   for an address-born request (§16.49 rule 7) and the ticket's own close for a
-   ticket-born one (§16.47 rule 7). Neither clause ever reaches a row whose
+   than a record — and an undecided one at `expires_at`, which is 48 hours out for
+   an address-born request (§16.49 rule 7) and the ticket's own expiry, copied at
+   creation, for a ticket-born one (§16.47 rule 3) — or sooner if the ticket that
+   admitted it is deleted, at which point its requests go with it. Neither clause
+   ever reaches a row whose
    `decision` is `pending`: the column is `decision`, the one value §16.37 gives
    the table, and there is no `status` on it to test. A join ticket is deleted when
 it closed more than a day ago, at `COALESCE(revoked_at, expires_at) + interval '1
@@ -9873,7 +9875,15 @@ for her and read out twelve characters.
    `{requestToken, matchCode, expiresAt}`. No token pair is minted here. The route
    is unauthenticated because the person has no session — that is the problem it
    exists to solve — and it is the second route in the API that returns a body
-   which is neither a token nor an error.
+   which is neither a token nor an error. **Amended 2 December 2026 — `expiresAt`
+   is the ticket's, copied at creation.** The row's `expires_at` is the
+   `expires_at` of the ticket that was scanned, read in the transaction that
+   writes the request, so the request cannot outlive the door it came through and
+   the sweep can delete it on that column (§16.40 rule 4). A ticket revoked early
+   closes its requests under rule 7 rather than by moving this column, and no
+   ticket's window is ever extended (rule 1), so the copy cannot go stale. The
+   response's `expiresAt` is that same instant, which is why the screen can show a
+   countdown without guessing.
 
 4. **Every address that cannot sign in gets one answer.** Unknown to the instance,
    never a member here, or already `pending` all answer `409 SIGN_IN_UNAVAILABLE`
@@ -9913,9 +9923,18 @@ for her and read out twelve characters.
    door a denial, an expiry and a sweep already share, because the request's
    answer is over even though its row is not yet gone.
 
-7. **A request lives no longer than its ticket.** Denied, expired, or swept with
-   the ticket (§16.39 rule 13). The request token is stored only as a hash and
-   deleted with the row. Two audit actions record the whole thing —
+7. **A request lives no longer than its ticket, and its decided row a day past
+   the decision.** While it is undecided it is deleted when its ticket closes or
+   when the `expires_at` that rule 3 copied has passed — one instant, since the
+   copy is the ticket's own — so a request can never outlive the door it came
+   through. Once it is decided it is deleted a day after the decision (§16.39
+   rule 13, §16.40 rule 4), which is longer than its ticket on purpose: the row is
+   what the collector replays for two minutes and what an administrator's decision
+   is read against until the sweep, and what should outlive both is the audit
+   trail, which already holds the decision. "Denied, expired, or swept with the
+   ticket" is therefore the undecided half of this rule, not the row's whole life
+   (§16.39 rule 13). The request token is stored only as a hash and deleted with
+   the row. Two audit actions record the whole thing —
    `sign_in_requested` and `signed_in` — and no notification type is added, for
    the reason §16.46 rule 12 gives: the person is holding the phone.
 
