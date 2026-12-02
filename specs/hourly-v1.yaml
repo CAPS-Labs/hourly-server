@@ -1,27 +1,606 @@
 openapi: 3.2.1
 info:
-  title: Hourly Volunteer Management API  
+  title: Hourly Volunteer Management API
   version: 0.1.0
-  description: >
+  description: >-
     Business logic for managing an organization that uses volunteers, including creating, updating, and retrieving volunteer records,
     service opportunities, and tracking volunteer hours.
+
+    Every route is prefixed `/v1`. All business routes require `Authorization: Bearer <access token>`; the nine
+    unauthenticated routes are `POST /v1/auth/enroll`, `POST /v1/auth/refresh`, `POST /v1/auth/join`,
+    `GET /v1/join-tickets/{code}`, `POST /v1/auth/sign-in`, `POST /v1/auth/access-requests`,
+    `GET /v1/auth/access-requests/{id}`, `POST /v1/auth/access-requests/{id}/register` and
+    `POST /v1/auth/access-requests/{id}/session` (§16.23 rule 1).
+
+    Every response carries `X-Request-Id`; errors use the envelope in `ErrorResponse` with a machine-readable `code`
+    (§16.4). Every paginated list returns `items`, `nextCursor` and `pageSize`, and no list carries a total (§16.5).
+    Mutations return the changed resource: `201` with `Location` on create, `200` on every other write, and `204` only
+    where nothing is left to return (§16.22). A replay is `200` with `Idempotency-Replay: true`.
+  license:
+    name: GPL-3.0
+    url: https://opensource.org/licenses/GPL-3.0
+  contact:
+    name: CAPS Labs
+    url: https://github.com/CAPS-Labs
+    email: contact.capslabs@gmail.com
 servers:
   - url: undetermined
     description: TBD
-license:
-  name: GPL-3.0
-  url: https://opensource.org/licenses/GPL-3.0
-contacts:
-  - name: CAPS Labs
-    url: https://github.com/CAPS-Labs
-    email: contact.capslabs@gmail.com
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth and sessions
+    description: Enrolling a device, refreshing a session, and the device list (§16.23, §16.45–§16.49).
+  - name: Enrollment grants
+    description: Single-use grants an administrator or the person's own device issues (§16.45).
+  - name: Admission and access requests
+    description: Join tickets, sign-in tickets, the administrator's roll and the person's request (§16.46–§16.49).
+  - name: Me
+    description: The caller's own profile, badge counts and export (§16.19, §16.43, §16.54).
+  - name: Memberships
+    description: Approving, rejecting, rejoining and removing a membership (§16.46, §16.48, §16.53).
+  - name: Projects
+    description: Creating a project and reading an archive's impact (§16.22, §16.57).
+  - name: Project creation requests
+    description: Creation under `projectCreationRequiresApproval` (§16.57).
+  - name: Assignments
+    description: Departure and removal (§16.56).
+  - name: Time entries
+    description: Submission, listing, editing, decisions and deletion (§16.16, §16.24–§16.32).
+  - name: Notifications
+    description: The caller's own mailbox (§16.35).
+  - name: System
+    description: Change feed, audit trail, reports and import (§16.31, §16.33–§16.34, §16.41–§16.42).
 paths:
-  ## Authorization and enrollment endpoints
+  ## Auth and sessions
   /v1/auth/enroll:
     post:
-      summary: Enrolls a new user using a single-use enrollment token.
-      description: >
-        Redeems a single-use enrollment token for access to a session.
+      tags: [Auth and sessions]
+      summary: Enrolls a device using a single-use enrollment grant.
+      description: >-
+        Redeems a single-use enrollment grant for a session. Unauthenticated. The response is the session packet, the
+        only moment either token is returned for that session. A second request with the same code and the same
+        `deviceLabel` within 120 seconds of the grant being consumed is answered `200` with
+        `Idempotency-Replay: true` and the same packet, rather than `401`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollRequest'
+      responses:
+        '201':
+          description: Session created, returns the session packet for the newly enrolled user.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionPacket'
+        '200':
+          description: The same grant and device label inside the 120-second replay window; the same session packet.
+          headers:
+            Idempotency-Replay:
+              $ref: '#/components/headers/IdempotencyReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionPacket'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: >-
+            UNAUTHENTICATED — spent, expired or unknown grant, or a revoked session. Every authentication failure looks
+            identical (§16.23 rule 8).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/auth/refresh:
+    post:
+      tags: [Auth and sessions]
+      summary: Rotates the session's tokens.
+      description: >-
+        Exchanges a single-use refresh token for a new access token and a new refresh token. Unauthenticated. Presenting
+        the previous token inside the 120-second grace returns the same pair with `Idempotency-Replay: true`; outside
+        it, a spent token is treated as theft and the session is revoked.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: A rotated token pair, or the same pair replayed inside the grace window.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/auth/sign-in:
+    post:
+      tags: [Auth and sessions, Admission and access requests]
+      summary: Asks for a session with a sign-in ticket and an address.
+      description: >-
+        Unauthenticated. A sign-in ticket authorises a request, never a session: the answer is `201` with a request
+        token and a match code, and an administrator decides the request on the roll. An address that is unknown, never
+        a member here or already `pending` answers `409 SIGN_IN_UNAVAILABLE`, identically either way; a removed
+        membership is accepted as a `rejoin` request.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInRequest'
+      responses:
+        '201':
+          description: Request created and shown on the administrator's roll.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [signInRequest]
+                properties:
+                  signInRequest:
+                    $ref: '#/components/schemas/AccessRequestTicket'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: JOIN_CLOSED — the ticket is closed, expired, revoked or exhausted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: SIGN_IN_UNAVAILABLE — one uniform answer for every address that cannot sign in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/auth/join:
+    post:
+      tags: [Auth and sessions, Admission and access requests]
+      summary: Registers a newcomer from a join ticket.
+      description: >-
+        Unauthenticated. Creates the user, a `pending` membership and the session in one transaction; the session
+        reaches nothing until an administrator approves the membership. A repeat with the same ticket and address
+        within 120 seconds of admission is answered `200` with `Idempotency-Replay: true` and the first attempt's
+        session packet.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinRequest'
+      responses:
+        '201':
+          description: User, pending membership and session created.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionPacket'
+        '200':
+          description: The same ticket and address inside the 120-second replay window.
+          headers:
+            Idempotency-Replay:
+              $ref: '#/components/headers/IdempotencyReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionPacket'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: JOIN_CLOSED — closed, expired, revoked or exhausted ticket, or a full one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: EMAIL_IN_USE when a live account holds the address; ALREADY_A_MEMBER when the person is already a member here.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  ## The doc names the read by the ticket's code and the revoke by the row's id. OpenAPI cannot carry
+  ## two templates that differ only by the parameter's name, so one path item holds both operations and
+  ## each says which key it takes.
+  /v1/join-tickets/{id}:
+    get:
+      tags: [Admission and access requests]
+      summary: Resolves a join or sign-in ticket from the code in the artifact.
+      description: >-
+        Unauthenticated, and addressed by the ticket's code because that is the only identifier the QR a stranger holds
+        carries. Returns the organisation's name, its host and the expiry, and no personal data, so a registration
+        screen can say where it is registering before an address is typed.
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The ticket's code — twelve Crockford characters, normalised before lookup — never the row's id.
+          schema:
+            type: string
+            minLength: 12
+            maxLength: 12
+      responses:
+        '200':
+          description: The door, named.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinTicketResolution'
+        '403':
+          description: JOIN_CLOSED — closed, expired, revoked, exhausted or unknown.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Admission and access requests]
+      summary: Revokes a join or sign-in ticket.
+      description: >-
+        Administrator only, and addressed here by the row's `id` — the code addresses the unauthenticated read
+        instead. Revocation stops every further admission and registration on the next request, and closes the
+        requests the ticket opened.
+      parameters:
+        - $ref: '#/components/parameters/JoinTicketId'
+      responses:
+        '204':
+          description: The ticket is revoked; nothing is returned.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/auth/access-requests:
+    post:
+      tags: [Admission and access requests]
+      summary: Asks to be let in with an address alone.
+      description: >-
+        Unauthenticated. Always answers the same `202` and the same body whether the address is unknown, held by an
+        active member or held by a removed one, so the route is never a roster. While a request for that address is
+        open, the same `202` is returned and the request token is replaced.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, deviceLabel]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                deviceLabel:
+                  type: string
+      responses:
+        '202':
+          description: Request accepted; the administrator's roll carries the row.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request]
+                properties:
+                  request:
+                    $ref: '#/components/schemas/AccessRequestPoll'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/auth/access-requests/{id}:
+    get:
+      tags: [Admission and access requests]
+      summary: Polls the caller's own access request.
+      description: >-
+        Unauthenticated. `202` while undecided, `204` once decided in the person's favour, `403 SIGN_IN_CLOSED` when
+        denied, expired or swept. Returns nothing about the person.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AccessRequestId'
+        - name: requestToken
+          in: query
+          required: true
+          description: The token issued when the request was created; the row is found by its hash.
+          schema:
+            type: string
+      responses:
+        '202':
+          description: Undecided.
+        '204':
+          description: Decided in the person's favour; the form or the code follows.
+        '403':
+          description: SIGN_IN_CLOSED — denied, expired or swept with its ticket.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/auth/access-requests/{id}/register:
+    post:
+      tags: [Admission and access requests]
+      summary: Completes a registration an administrator approved.
+      description: >-
+        Unauthenticated. Creates the person, an `active` membership and the session in one transaction, and spends the
+        token. A second call with the same request token within 120 seconds of the commit returns `200` with
+        `Idempotency-Replay: true` and the first attempt's session packet; past that window the same token is answered
+        `409 EMAIL_IN_USE`.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AccessRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, requestToken]
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                requestToken:
+                  type: string
+      responses:
+        '201':
+          description: Person, membership and session created.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionPacket'
+        '200':
+          description: The same request token inside the 120-second replay window.
+          headers:
+            Idempotency-Replay:
+              $ref: '#/components/headers/IdempotencyReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionPacket'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: SIGN_IN_CLOSED — denied, expired or swept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: EMAIL_IN_USE — the address already has an identity, or the replay window has passed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/auth/access-requests/{id}/session:
+    post:
+      tags: [Admission and access requests]
+      summary: Collects an approved sign-in request's session.
+      description: >-
+        Unauthenticated, and called by the phone that asked. `202` while pending, `201` with the session packet once
+        approved, `403 SIGN_IN_CLOSED` once denied, expired or swept. The token is spent by the successful answer; a
+        retry inside 120 seconds replays the same packet.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AccessRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestToken]
+              properties:
+                requestToken:
+                  type: string
+      responses:
+        '201':
+          description: Approved; the session packet.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionPacket'
+        '200':
+          description: The same request token inside the 120-second replay window.
+          headers:
+            Idempotency-Replay:
+              $ref: '#/components/headers/IdempotencyReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionPacket'
+        '202':
+          description: Still pending.
+        '403':
+          description: SIGN_IN_CLOSED — denied, expired or swept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/auth/sessions:
+    get:
+      tags: [Auth and sessions]
+      summary: Lists the caller's sessions.
+      description: >-
+        The device list, newest first. An ended session stays visible for 30 days and is then deleted. A session whose
+        membership is still `pending` may read this route.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of sessions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /v1/auth/sessions/{id}:
+    delete:
+      tags: [Auth and sessions]
+      summary: Ends a session.
+      description: >-
+        Signing out is this same route: a sign-out and a remote revocation do the same thing to the same row. The
+        session stops on its next request, because `sid` is checked on every one.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '204':
+          description: The session is ended; there is no representation left to return.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  ## Enrollment grants
+  /v1/enrollment-grants:
+    post:
+      tags: [Enrollment grants]
+      summary: Issues an enrollment grant for a member.
+      description: >-
+        Administrator only. The code is presented as a QR or read aloud; it is single use, lives 48 hours and allows
+        five attempts. Only an `active` membership, or a `removed` one for a rejoin, may receive a grant — otherwise
+        `409 INVALID_TRANSITION`. Both the issue and the redemption are audited and neither is notified.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Grant issued.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grant]
+                properties:
+                  grant:
+                    $ref: '#/components/schemas/EnrollmentGrant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: INVALID_TRANSITION — the user has no membership here, or a `pending` one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/enrollment-grants/{id}:
+    delete:
+      tags: [Enrollment grants]
+      summary: Cancels an unredeemed enrollment grant.
+      description: >-
+        Once a grant has been redeemed it is a spent credential rather than a missing one, and cancelling it answers
+        `409 INVALID_TRANSITION`.
+      parameters:
+        - $ref: '#/components/parameters/GrantId'
+      responses:
+        '204':
+          description: The grant is cancelled; nothing is returned.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: INVALID_TRANSITION — the grant has already been redeemed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/me/enrollment-grants:
+    post:
+      tags: [Enrollment grants]
+      summary: Issues an enrollment grant for the caller's own additional device.
+      description: >-
+        The first path the app offers a signed-in person: a second phone never needs a coordinator. Same grant, same
+        window and same attempt cap as the administrator's route.
+      responses:
+        '201':
+          description: Grant issued.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grant]
+                properties:
+                  grant:
+                    $ref: '#/components/schemas/EnrollmentGrant'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  ## Admission: tickets and the administrator's roll
+  /v1/join-tickets:
+    post:
+      tags: [Admission and access requests]
+      summary: Opens a join or sign-in ticket.
+      description: >-
+        Administrator only. The ticket is a reusable, count-capped door: one hour by default (10 minutes to 4 hours),
+        twenty admissions by default and 100 at most. Its `purpose` is `join` or `sign_in`; a ticket is opened for one
+        sitting and never reopened.
       requestBody:
         required: true
         content:
@@ -29,36 +608,2245 @@ paths:
             schema:
               type: object
               properties:
-                code:
+                purpose:
                   type: string
-                  description: The single-use enrollment token.
-                deviceLabel:
+                  enum: [join, sign_in]
+                  default: join
+                maxUses:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                  default: 20
+                expiresIn:
                   type: string
-                  description: The label for the device being registered.
-              required:
-                - code
-                - deviceLabel
+                  description: ISO 8601 duration, at least PT10M and at most PT4H.
+                  default: PT1H
       responses:
         '201':
-          description: Session created successfully, returns an session packet for the newly enrolled user.
+          description: Ticket opened.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Session'
-        # If a second request arrives with the same code and same deviceLabel within 120 seconds of consumed_at
+                type: object
+                required: [joinTicket]
+                properties:
+                  joinTicket:
+                    $ref: '#/components/schemas/JoinTicket'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/access-requests/{id}:
+    patch:
+      tags: [Admission and access requests]
+      summary: Decides an access request on the administrator's roll.
+      description: >-
+        Administrator only, one call per request. Approval of a `rejoin` request creates the membership as well;
+        approval of a sign-up authorises the registration; approval of a member needing a device issues a grant. A
+        repeat of a decision already true answers `200` with the request as it stands.
+      parameters:
+        - $ref: '#/components/parameters/AccessRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [approve, deny]
+      responses:
         '200':
-          description: Session already created, returns the same session packet.
+          description: The request in its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: INVALID_TRANSITION — the request is no longer pending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  ## Me
+  /v1/me:
+    get:
+      tags: [Me]
+      summary: Reads the caller's own profile and membership.
+      description: >-
+        Answers for a `pending` membership as well, which is how a newly registered person learns that approval is
+        what they are waiting for. Every other authenticated route answers `403 MEMBERSHIP_PENDING` until then.
+      responses:
+        '200':
+          description: The caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    patch:
+      tags: [Me]
+      summary: Edits the caller's display name and address.
+      description: >-
+        Two fields and no more; nobody else edits them. An unknown member in the body is `400 VALIDATION_FAILED`
+        carrying `UNKNOWN_FIELD`. There is no verification, and an address already held by a live account is
+        `409 EMAIL_IN_USE`. There is no version: last write wins, and a profile change ends no session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+      responses:
+        '200':
+          description: The caller's profile in its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          description: EMAIL_IN_USE — a live account holds the address.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/me/counts:
+    get:
+      tags: [Me]
+      summary: Reads the caller's badge counts.
+      description: >-
+        Three integers for a volunteer, four for an administrator while `projectCreationRequiresApproval` is on. A key
+        is absent rather than zero when the caller has no such queue. `computedAt` says when the figures were true,
+        and no count gates an act.
+      responses:
+        '200':
+          description: One snapshot of the caller's badges.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeCounts'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /v1/me/export:
+    get:
+      tags: [Me]
+      summary: Exports the caller's own data.
+      description: >-
+        Synchronous and self-service: the caller's profile, membership, entries, coordinator grants and notifications
+        as one document. Not audited, because it is the person's own copy.
+      responses:
+        '200':
+          description: The caller's own data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalExport'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: MEMBERSHIP_PENDING — a pending membership reaches nothing but `/v1/me` and the session routes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  ## Memberships
+  /v1/memberships:
+    post:
+      tags: [Memberships]
+      summary: Rejoins a person who has no membership here.
+      description: >-
+        Administrator only. Creates an `active` membership for an identity that has none: `404 NOT_FOUND` for an
+        identity the caller cannot see, `409 ALREADY_A_MEMBER` when one is live, `409 INVALID_TRANSITION` for an
+        anonymised user. Nothing else is restored — no grant, assignment or notification.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId:
+                  type: string
+                  format: uuid
+                role:
+                  type: string
+                  enum: [volunteer, administrator]
+                  default: volunteer
+      responses:
+        '201':
+          description: Membership created.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: ALREADY_A_MEMBER, INVALID_TRANSITION or LAST_ADMINISTRATOR.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/memberships/{id}:
+    patch:
+      tags: [Memberships]
+      summary: Approves a pending membership.
+      description: >-
+        Administrator only, one call per person, `{ "status": "active" }`. There is no bulk approval. `409
+        INVALID_TRANSITION` when the membership is no longer `pending`, including a `removed` one — D-081 restores
+        nothing.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [active]
+      responses:
+        '200':
+          description: The membership in its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: INVALID_TRANSITION, or LAST_ADMINISTRATOR when a role change would leave none.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Memberships]
+      summary: Rejects a pending membership.
+      description: >-
+        Administrator only. Pending-only: a pending application has no state called rejected, it has a row or it does
+        not, so a rejection deletes it and releases the address in the same transaction. Any other status answers
+        `409 INVALID_TRANSITION` — ending an active membership is the removal route.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '204':
+          description: The application is deleted; nothing is returned.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: INVALID_TRANSITION — the membership is not pending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/memberships/{id}/removal:
+    post:
+      tags: [Memberships]
+      summary: Removes a membership.
+      description: >-
+        Administrator only. One transaction ends the membership, its coordinator grants, its active assignments and its
+        pending assignment and project-creation requests; time entries are untouched. Refused with `409
+        LAST_ADMINISTRATOR` when the act would leave none. Idempotent by outcome: a second call on a `removed`
+        membership answers `200` with the same resource. No notification is written; the audit row is the record.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: The membership in its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: LAST_ADMINISTRATOR, or INVALID_TRANSITION for a `pending` membership.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  ## Projects
+  /v1/projects:
+    post:
+      tags: [Projects]
+      summary: Creates a project.
+      description: >-
+        With `projectCreationRequiresApproval` off, any active member may call this: `201`, `Location`, and the creator
+        granted as the project's first coordinator in the same transaction unless the creator is an administrator.
+        With the setting on, a member without the administrator role is refused `403 FORBIDDEN` with
+        `details.setting`, and files a project-creation request instead. An administrator is never refused and never
+        queued.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+      responses:
+        '201':
+          description: Project created and `active`.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: FORBIDDEN — the setting requires an administrator's approval; `details.setting` names it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/projects/{id}/archival-impact:
+    get:
+      tags: [Projects]
+      summary: Reads what archiving a project would do, before the act.
+      description: >-
+        Uses the same authority as the act itself. The figures are advisory: the interval between reading them and
+        acting is real, and the act must not be refused because its consequences moved.
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: The consequences, as of now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArchivalImpact'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  ## Project creation requests
+  /v1/project-creation-requests:
+    post:
+      tags: [Project creation requests]
+      summary: Files a request to create a project.
+      description: >-
+        Open to an active member while `projectCreationRequiresApproval` is on; an administrator is refused `403
+        FORBIDDEN` because they create directly. The client mints the `id`, so a double tap or a replayed queue is a
+        replay rather than a second request. The request's arrival notifies nobody — the pending queue is where it is
+        found.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                  minLength: 1
+      responses:
+        '201':
+          description: Request filed, `pending`.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectCreationRequest'
+        '200':
+          description: The same client-minted id; a replay of the first answer.
           headers:
             Idempotency-Replay:
-              description: The response is a replay of a previous request, and the session packet is the same as the one returned in the original request.
-              schema:
-                type: boolean
-                value: true
+              $ref: '#/components/headers/IdempotencyReplay'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Session'
+                $ref: '#/components/schemas/ProjectCreationRequest'
         '400':
-          description: Bad request, invalid input data.
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: FORBIDDEN — an administrator, or the setting is off so creation is direct.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags: [Project creation requests]
+      summary: Lists project-creation requests.
+      description: >-
+        Ordered `requestedAt` then `id`, both descending. An administrator sees every request; a member sees their
+        own. `403 FORBIDDEN` while the setting is off, because there is no queue to open.
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, approved, rejected, withdrawn, cancelled]
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of requests.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectCreationRequestList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: FORBIDDEN — the setting is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/project-creation-requests/{id}/approval:
+    post:
+      tags: [Project creation requests]
+      summary: Approves a project-creation request.
+      description: >-
+        Administrator only. One transaction writes the project (`active`, `created_by` the requester), the requester's
+        coordinator grant, the request's decision, the requester's notification and two audit rows under one
+        `requestId`. The approver does not rewrite the name.
+      parameters:
+        - $ref: '#/components/parameters/CreationRequestId'
+      responses:
+        '200':
+          description: The request in its new state, with `projectId` naming the new project.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectCreationRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
-          description: Conflict, enrollment token already used.
+          description: INVALID_TRANSITION — the request is no longer `pending`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/project-creation-requests/{id}/rejection:
+    post:
+      tags: [Project creation requests]
+      summary: Rejects a project-creation request.
+      description: >-
+        Administrator only. The reason is human-written text: it lands in the notification's `message` and the audit
+        row's `reason`, and no column is added for it.
+      parameters:
+        - $ref: '#/components/parameters/CreationRequestId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: The request in its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectCreationRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: INVALID_TRANSITION — the request is no longer `pending`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/project-creation-requests/{id}/withdrawal:
+    post:
+      tags: [Project creation requests]
+      summary: Withdraws one's own project-creation request.
+      description: >-
+        The requester only, no body. A second withdrawal answers `200` with the row as it stands; withdrawing an
+        approved, rejected or cancelled request is `409 INVALID_TRANSITION` with `details.from`, `details.to` and
+        `details.allowedFrom`.
+      parameters:
+        - $ref: '#/components/parameters/CreationRequestId'
+      responses:
+        '200':
+          description: The request in its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectCreationRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: INVALID_TRANSITION — the request is no longer `pending`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  ## Assignments
+  /v1/assignments/{id}/departure:
+    post:
+      tags: [Assignments]
+      summary: Leaves an assignment.
+      description: >-
+        The caller is the assignment's own volunteer, and there is no body. Ends the assignment at the instant the act
+        is accepted. An assignment that is not the caller's own answers `404 NOT_FOUND`, like any addressed object
+        outside scope. Ending an ended assignment answers `200` with the row as it stands.
+      parameters:
+        - $ref: '#/components/parameters/AssignmentId'
+      responses:
+        '200':
+          description: The assignment in its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assignment'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/assignments/{id}/removal:
+    post:
+      tags: [Assignments]
+      summary: Ends someone else's assignment.
+      description: >-
+        An administrator, or a coordinator holding an active grant on the assignment's project. Ends the assignment at
+        its own instant and raises `ASSIGNMENT_ENDED` to the person removed. A second call answers `200` with the row
+        as it stands; `ended_by` names whoever wrote it first.
+      parameters:
+        - $ref: '#/components/parameters/AssignmentId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: The assignment in its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assignment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  ## Time entries
+  /v1/time-entries:
+    post:
+      tags: [Time entries]
+      summary: Submits a time entry.
+      description: >-
+        The entry's owner only. The client mints the `id`, and the primary key is the idempotency key: the first
+        application is `201` with `Location`, every later attempt is `200` with `Idempotency-Replay: true` and the same
+        body shape whatever the body said. A timestamped entry carries `startedAt` and `endedAt`; a duration-only entry
+        carries `workDate` and `durationMinutes`. A project-less entry carries `description` in place of `activityId`.
+        Between 60 seconds and 24 hours.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryCreate'
+      responses:
+        '201':
+          description: Entry created and submitted; its approval status follows the policy in force at submission.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntry'
+        '200':
+          description: The same id already exists; a replay of the first answer.
+          headers:
+            Idempotency-Replay:
+              $ref: '#/components/headers/IdempotencyReplay'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntry'
+        '400':
+          description: VALIDATION_FAILED, with field codes such as DATE_IN_FUTURE, DATE_RANGE_INVERTED or DURATION_OUT_OF_RANGE.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: DATE_NOT_ELIGIBLE — the work date is not covered by an assignment on that project.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+    get:
+      tags: [Time entries]
+      summary: Lists time entries.
+      description: >-
+        Ordered by work time, newest first, with the row `id` ending the order. A caller sees their own entries; a
+        coordinator sees the projects they hold an active grant on; an administrator sees the instance. Deleted entries
+        are excluded unless `deleted=true` is sent. A filter value outside the caller's scope is `403 FORBIDDEN`.
+      parameters:
+        - name: volunteerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: projectId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: activityId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: approvalStatus
+          in: query
+          schema:
+            type: string
+            enum: [pending, approved, rejected, not_required]
+        - name: from
+          in: query
+          description: Work date, inclusive, in the organisation's zone.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Work date, exclusive, in the organisation's zone.
+          schema:
+            type: string
+            format: date
+        - name: hasConflict
+          in: query
+          schema:
+            type: boolean
+        - name: deleted
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntryList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/time-entries/{id}:
+    get:
+      tags: [Time entries]
+      summary: Reads one time entry.
+      description: Returns a deleted entry too; the list is where deletion hides a row.
+      parameters:
+        - $ref: '#/components/parameters/TimeEntryId'
+      responses:
+        '200':
+          description: The entry, with its derived conflict flag and pairs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntry'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Time entries]
+      summary: Edits a time entry.
+      description: >-
+        Carries the `version` the editor read. A stale write is `409 VERSION_MISMATCH` with `currentVersion`,
+        `updatedAt`, `changedFields` and the whole `current` resource, which the person re-applies by hand. A material
+        edit returns an `approved` entry to `pending`; a `notes`-only edit does not. A deleted entry accepts nothing
+        but a read.
+      parameters:
+        - $ref: '#/components/parameters/TimeEntryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryUpdate'
+      responses:
+        '200':
+          description: The entry in its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: VERSION_MISMATCH, DATE_NOT_ELIGIBLE or INVALID_TRANSITION.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/time-entries/{id}/approval:
+    post:
+      tags: [Time entries]
+      summary: Approves a pending entry.
+      description: >-
+        A coordinator granted on the entry's project, or an administrator; an owner may not approve their own entry
+        unless they are an administrator. Approving an approved entry answers `200` with the current state and writes
+        nothing.
+      parameters:
+        - $ref: '#/components/parameters/TimeEntryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: The entry in its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            VERSION_MISMATCH, or INVALID_TRANSITION with `details.from`, `details.to` and `details.allowedFrom` when a
+            rejected entry is approved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/time-entries/{id}/rejection:
+    post:
+      tags: [Time entries]
+      summary: Rejects a pending entry.
+      description: >-
+        Same authority as approval. The reason is optional, travels into the volunteer's notification when supplied,
+        and survives a resubmission so the volunteer can still see why the entry came back.
+      parameters:
+        - $ref: '#/components/parameters/TimeEntryId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: The entry in its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: VERSION_MISMATCH or INVALID_TRANSITION.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/time-entries/{id}/delete:
+    post:
+      tags: [Time entries]
+      summary: Marks an entry deleted.
+      description: >-
+        The author, the project's coordinator while `coordinatorsMayEditOrDeleteEntries` is on, or an administrator.
+        Sets `deletedAt`, `deletedBy` and a required `deleteReason`; `approvalStatus` is untouched, and nothing restores
+        the row. Answers `200` with the entry, not `204`, because a representation is left. A second delete answers
+        `200` with the entry and writes nothing.
+      parameters:
+        - $ref: '#/components/parameters/TimeEntryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        '200':
+          description: The entry in its new state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: INVALID_TRANSITION — the entry is already deleted and the request changes nothing it can.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  ## Notifications
+  /v1/notifications:
+    get:
+      tags: [Notifications]
+      summary: Lists the caller's notifications.
+      description: >-
+        The caller's own mailbox, `createdAt` descending then `id` descending. No route accepts a user id and there is
+        no administrator view.
+      parameters:
+        - name: unreadOnly
+          in: query
+          schema:
+            type: boolean
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of notifications.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /v1/notifications/read:
+    post:
+      tags: [Notifications]
+      summary: Marks notifications read.
+      description: >-
+        Takes `{ "ids": [ 1–100 ] }` or `{ "all": true }` and answers `{"updated": n}` with no rows. Unknown, deleted
+        and other people's ids are skipped, so `updated` may be fewer than the ids sent; repeating the call answers
+        `200` with `{"updated": 0}`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: string
+                    format: uuid
+                all:
+                  type: boolean
+              oneOf:
+                - required: [ids]
+                - required: [all]
+      responses:
+        '200':
+          description: How many rows the call moved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [updated]
+                properties:
+                  updated:
+                    type: integer
+                    minimum: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /v1/notifications/{id}:
+    delete:
+      tags: [Notifications]
+      summary: Deletes one of the caller's notifications.
+      description: >-
+        A hard delete: the row is removed, not marked. Repeating the delete answers `204`; another person's id, or one
+        already gone, is `404 NOT_FOUND`.
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '204':
+          description: The row is gone; nothing is returned.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  ## System: feed, audit, reports, import
+  /v1/sync:
+    get:
+      tags: [System]
+      summary: Brings the caller's own entries up to date.
+      description: >-
+        A page of the caller's own entries ordered by the organisation's change counter, ascending, deletions
+        included. No cursor means from the beginning, so this is also a first sync. It takes `cursor` and `pageSize`
+        and nothing else. A row that changed twice appears twice; the client keeps the highest `version` it has seen.
+        The counter itself is never exposed.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of the caller's entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntryList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /v1/audit-log:
+    get:
+      tags: [System]
+      summary: Reads the audit trail.
+      description: >-
+        One insert-only row per accepted write, in the write's own transaction. Read scope mirrors the entity's read
+        scope: a volunteer sees rows about their own entries and membership, a coordinator sees rows for their
+        projects, an administrator sees the instance. `user` and `project_coordinator` rows for other people are
+        administrator-only. Ordered `at` descending then `id` descending. Reads, refusals and replays leave no row;
+        the report CSV export is the one read that writes one.
+      parameters:
+        - name: entityType
+          in: query
+          schema:
+            type: string
+            enum: [time_entry, project, activity, assignment, assignment_request, project_creation_request, project_coordinator, organisation, user]
+        - name: entityId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: actorId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: action
+          in: query
+          schema:
+            type: string
+            enum:
+              - created
+              - updated
+              - deleted
+              - submitted
+              - approved
+              - rejected
+              - restored
+              - archived
+              - granted
+              - revoked
+              - erased
+              - export
+              - import
+              - enrollment_issued
+              - enrolled
+              - join_ticket_opened
+              - join_ticket_revoked
+              - self_registered
+              - sign_in_requested
+              - signed_in
+        - name: from
+          in: query
+          description: Instant, inclusive.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Instant, exclusive.
+          schema:
+            type: string
+            format: date-time
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of audit rows, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/reports/hours:
+    get:
+      tags: [System]
+      summary: Reports accepted hours, grouped.
+      description: >-
+        An hour is reported when its entry is `approved` or `not_required` and not deleted; totals are summed at read
+        time from `workDate` in the organisation's zone, and weeks start on Sunday. A row is
+        `{ key, label, seconds, entryCount }`. Ordered by `seconds` descending then `key` ascending, in the ordinary
+        list envelope with no total. `format=csv` is the same read serialised as a file: administrator only, streamed,
+        at most 100,000 rows, and it writes one `export` audit row before the first byte. A range over 366 days is
+        `400 VALIDATION_FAILED`.
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Exclusive.
+          schema:
+            type: string
+            format: date
+        - name: groupBy
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [project, activity, volunteer, week]
+        - name: projectId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: volunteerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [json, csv]
+            default: json
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: The grouped rows, or the CSV file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportRowList'
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: FORBIDDEN — a filter value outside the caller's scope, or `format=csv` for a non-administrator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: EXPORT_TOO_LARGE — more than 100,000 rows; `details` carries the count and the limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/imports:
+    post:
+      tags: [System]
+      summary: Imports a CSV of time entries.
+      description: >-
+        Administrator only. The file carries the nine columns `memberEmail`, `workDate`, `startedAt`,
+        `durationSeconds`, `project`, `activity`, `description`, `approvalStatus`, `notes`; every row is checked by the
+        rules `POST /v1/time-entries` applies, and the whole file applies or none of it does. Only `approved` and
+        `not_required` history imports. Re-uploading an applied file is `409 IMPORT_ALREADY_APPLIED`. Over 10,000
+        rows or 1 MiB is `413 IMPORT_TOO_LARGE` before the file is parsed. `?dryRun=true` returns the same report,
+        writes nothing and leaves no audit row. An applied import leaves one `import` audit row for the file.
+      parameters:
+        - name: dryRun
+          in: query
+          schema:
+            type: boolean
+            default: false
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+      responses:
+        '200':
+          description: The import report — the same body for a dry run and an applied file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReport'
+        '400':
+          description: >-
+            VALIDATION_FAILED — any row error refuses the file; up to 100 `details.errors` entries of `{path, code,
+            message}` with `path` such as `rows[118].memberEmail`, and `truncated` when there were more.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: IMPORT_ALREADY_APPLIED — this file's fingerprint has been applied before.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: IMPORT_TOO_LARGE — over 10,000 rows or 1 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A 30-minute signed access token. `sid` is checked on every request, so revocation lands on the next call.
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque signed cursor returned as `nextCursor`. Bound to one collection and one filter set.
+      schema:
+        type: string
+    PageSize:
+      name: pageSize
+      in: query
+      description: Effective page size; defaults to 50 and caps at 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    SessionId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    GrantId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    JoinTicketId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AccessRequestId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MembershipId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CreationRequestId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AssignmentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TimeEntryId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    NotificationId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  headers:
+    Location:
+      description: The path of the resource just created.
+      schema:
+        type: string
+    IdempotencyReplay:
+      description: The response is a replay of a previous request for the same act.
+      schema:
+        type: boolean
+        const: true
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      schema:
+        type: integer
+  responses:
+    BadRequest:
+      description: >-
+        VALIDATION_FAILED with field codes in `details.errors[]`, INVALID_CURSOR, CURSOR_QUERY_MISMATCH or
+        MALFORMED_REQUEST.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthenticated:
+      description: UNAUTHENTICATED — missing, malformed or expired credentials, or a revoked or ended session.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: >-
+        FORBIDDEN with field codes, MEMBERSHIP_PENDING, JOIN_CLOSED or SIGN_IN_CLOSED — authenticated, but not
+        permitted, or a supplied filter value lies outside the caller's scope.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: NOT_FOUND — the addressed resource is absent or outside scope, identically either way.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    PayloadTooLarge:
+      description: PAYLOAD_TOO_LARGE — the body is over the 1 MiB cap and is refused before it is parsed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimited:
+      description: RATE_LIMITED — the token bucket is exhausted.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+              description: The contract. Clients branch on this and never parse `message`.
+              examples: [VALIDATION_FAILED]
+            message:
+              type: string
+              description: Human-facing, and may change without notice.
+            requestId:
+              type: string
+              description: Echoed in the server log and the audit row.
+            details:
+              type: object
+              additionalProperties: true
+              description: >-
+                Optional. For validation failures it carries `errors[]`, one level deep, each entry exactly
+                `{path, code, message}`. `VERSION_MISMATCH` carries `changedFields` and `current`.
+    EnrollRequest:
+      type: object
+      required: [code, deviceLabel]
+      properties:
+        code:
+          type: string
+          description: The single-use enrollment grant, twelve Crockford characters.
+        deviceLabel:
+          type: string
+          description: The label for the device being registered.
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+          description: The opaque, single-use rotating refresh token.
+    TokenPair:
+      type: object
+      required: [accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt]
+      properties:
+        accessToken:
+          type: string
+        accessTokenExpiresAt:
+          type: string
+          format: date-time
+        refreshToken:
+          type: string
+        refreshTokenExpiresAt:
+          type: string
+          format: date-time
+        idleTimeoutDays:
+          type: integer
+          description: The instance's idle limit, reported so the client warns at the right moment.
+        absoluteTimeoutDays:
+          type: integer
+          description: The instance's absolute limit.
+    SessionPacket:
+      type: object
+      required: [session, accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt]
+      properties:
+        session:
+          $ref: '#/components/schemas/Session'
+        accessToken:
+          type: string
+        accessTokenExpiresAt:
+          type: string
+          format: date-time
+        refreshToken:
+          type: string
+        refreshTokenExpiresAt:
+          type: string
+          format: date-time
+        idleTimeoutDays:
+          type: integer
+        absoluteTimeoutDays:
+          type: integer
+    Session:
+      type: object
+      required: [id, deviceLabel, createdAt, lastRefreshedAt, current]
+      properties:
+        id:
+          type: string
+          format: uuid
+        deviceLabel:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastRefreshedAt:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+          description: Whether this is the session making the request.
+    SessionList:
+      type: object
+      required: [items, nextCursor, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Session'
+        nextCursor:
+          type: [string, 'null']
+        pageSize:
+          type: integer
+    EnrollmentGrant:
+      type: object
+      required: [id, code, expiresAt, user]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: Shown as a QR or read aloud; single use, 48 hours, five attempts.
+        expiresAt:
+          type: string
+          format: date-time
+        user:
+          type: object
+          required: [id, displayName]
+          properties:
+            id:
+              type: string
+              format: uuid
+            displayName:
+              type: string
+    JoinTicket:
+      type: object
+      required: [id, code, host, purpose, expiresAt, maxUses, usedCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        host:
+          type: string
+        purpose:
+          type: string
+          enum: [join, sign_in]
+        expiresAt:
+          type: string
+          format: date-time
+        maxUses:
+          type: integer
+          maximum: 100
+        usedCount:
+          type: integer
+        revokedAt:
+          type: [string, 'null']
+          format: date-time
+    JoinTicketResolution:
+      type: object
+      required: [organisation, host, expiresAt]
+      properties:
+        organisation:
+          type: string
+        host:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    JoinRequest:
+      type: object
+      required: [ticket, displayName, email, deviceLabel]
+      properties:
+        ticket:
+          type: string
+        displayName:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        deviceLabel:
+          type: string
+    SignInRequest:
+      type: object
+      required: [ticket, email, deviceLabel]
+      properties:
+        ticket:
+          type: string
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        deviceLabel:
+          type: string
+    AccessRequestTicket:
+      type: object
+      required: [id, matchCode, requestToken, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        intent:
+          type: string
+          description: '`sign_in`, `rejoin` or `sign_up`; the roll also shows a member needing a device.'
+        matchCode:
+          type: string
+          description: Four digits, shown on the person's screen and on the roll; authorises nothing.
+        requestToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        previousMembership:
+          type: object
+          description: Present on a `rejoin` request.
+          properties:
+            role:
+              type: string
+              enum: [volunteer, administrator]
+            removedAt:
+              type: string
+              format: date-time
+    AccessRequestPoll:
+      type: object
+      required: [id, requestToken, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    AccessRequest:
+      type: object
+      required: [id, intent, status, requestedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        intent:
+          type: string
+        email:
+          type: [string, 'null']
+        deviceLabel:
+          type: [string, 'null']
+        status:
+          type: string
+          enum: [pending, approved, denied]
+        requestedAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: [string, 'null']
+          format: date-time
+        decidedBy:
+          type: [string, 'null']
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        previousMembership:
+          type: [object, 'null']
+          properties:
+            role:
+              type: string
+              enum: [volunteer, administrator]
+            removedAt:
+              type: string
+              format: date-time
+    Me:
+      type: object
+      required: [id, displayName, email, role, status, joinedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [volunteer, administrator]
+        status:
+          type: string
+          enum: [active, inactive, pending, removed]
+        joinedAt:
+          type: string
+          format: date-time
+    MeCounts:
+      type: object
+      required: [computedAt]
+      properties:
+        unreadNotifications:
+          type: integer
+        pendingApprovals:
+          type: integer
+          description: Absent, not zero, when the caller has no approval queue.
+        pendingAssignmentRequests:
+          type: integer
+        pendingProjectCreationRequests:
+          type: integer
+          description: >-
+            Administrator only, and only while `projectCreationRequiresApproval` is on — absent when the setting is
+            off, because the list it summarises answers `403`.
+        computedAt:
+          type: string
+          format: date-time
+    PersonalExport:
+      type: object
+      required: [exportedAt, apiVersion, profile, membership, entries, coordinatorOf, notifications]
+      properties:
+        exportedAt:
+          type: string
+          format: date-time
+        apiVersion:
+          type: string
+          examples: [v1]
+        profile:
+          type: object
+          required: [id, displayName, email]
+          properties:
+            id:
+              type: string
+              format: uuid
+            displayName:
+              type: string
+            email:
+              type: string
+              format: email
+        membership:
+          type: object
+          required: [role, status, joinedAt]
+          properties:
+            role:
+              type: string
+              enum: [volunteer, administrator]
+            status:
+              type: string
+              enum: [active, inactive, removed]
+            joinedAt:
+              type: string
+              format: date-time
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimeEntry'
+        coordinatorOf:
+          type: array
+          items:
+            type: object
+            properties:
+              projectId:
+                type: string
+                format: uuid
+              grantedAt:
+                type: string
+                format: date-time
+              endedAt:
+                type: [string, 'null']
+                format: date-time
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+    Membership:
+      type: object
+      required: [id, userId, role, status, joinedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        role:
+          type: string
+          enum: [volunteer, administrator]
+        status:
+          type: string
+          enum: [active, inactive, pending, removed]
+        joinedAt:
+          type: string
+          format: date-time
+        removedAt:
+          type: [string, 'null']
+          format: date-time
+    Project:
+      type: object
+      required: [id, name, archivedAt, canChangeOthersEntries]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        archivedAt:
+          type: [string, 'null']
+          format: date-time
+        canChangeOthersEntries:
+          type: boolean
+          description: >-
+            Computed for the caller and about other members' entries only: a coordinator needs an active grant and
+            `coordinatorsMayEditOrDeleteEntries`, an administrator always has it.
+    ArchivalImpact:
+      type: object
+      required: [assignmentsEnding, pendingRequestsCancelling, activitiesArchiving, computedAt]
+      properties:
+        assignmentsEnding:
+          type: integer
+        pendingRequestsCancelling:
+          type: integer
+        activitiesArchiving:
+          type: integer
+        computedAt:
+          type: string
+          format: date-time
+          description: Advisory — the counts may move between this read and the act.
+    ProjectCreationRequest:
+      type: object
+      required: [id, name, status, requestedBy, requestedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected, withdrawn, cancelled]
+        requestedBy:
+          type: string
+          format: uuid
+        requestedAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: [string, 'null']
+          format: date-time
+        decidedBy:
+          type: [string, 'null']
+          format: uuid
+        projectId:
+          type: [string, 'null']
+          format: uuid
+          description: Set exactly when `approved`.
+    ProjectCreationRequestList:
+      type: object
+      required: [items, nextCursor, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectCreationRequest'
+        nextCursor:
+          type: [string, 'null']
+        pageSize:
+          type: integer
+    Assignment:
+      type: object
+      required: [id, volunteerId, projectId, startsAt, startsOn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        volunteerId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        startsAt:
+          type: string
+          format: date-time
+        startsOn:
+          type: string
+          format: date
+        endsAt:
+          type: [string, 'null']
+          format: date-time
+        endsOn:
+          type: [string, 'null']
+          format: date
+          description: The organisation-zone date the end instant fell on; the inclusive date.
+        endedAt:
+          type: [string, 'null']
+          format: date-time
+        endedBy:
+          type: [string, 'null']
+          format: uuid
+    TimeEntryCreate:
+      type: object
+      required: [id]
+      description: >-
+        A timestamped entry carries `startedAt` and `endedAt`; a duration-only entry carries `workDate` and
+        `durationMinutes`. An entry with no `activityId` must carry `description`.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Client-minted. The primary key is the idempotency key; ids are never regenerated.
+        activityId:
+          type: string
+          format: uuid
+        description:
+          type: string
+          maxLength: 500
+          description: Required in place of an activity on a project-less entry.
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        workDate:
+          type: string
+          format: date
+        durationMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+        notes:
+          type: string
+          maxLength: 1000
+    TimeEntryUpdate:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version the editor read.
+        activityId:
+          type: string
+          format: uuid
+        description:
+          type: string
+          maxLength: 500
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        workDate:
+          type: string
+          format: date
+        durationMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+        notes:
+          type: string
+          maxLength: 1000
+    TimeEntry:
+      type: object
+      required:
+        - id
+        - version
+        - volunteerId
+        - workDate
+        - durationSeconds
+        - approvalStatus
+        - hasConflict
+        - conflicts
+        - submittedAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        volunteerId:
+          type: string
+          format: uuid
+        projectId:
+          type: [string, 'null']
+          format: uuid
+          description: Derived from the activity; an entry stores no project id.
+        activityId:
+          type: [string, 'null']
+          format: uuid
+        description:
+          type: [string, 'null']
+        notes:
+          type: [string, 'null']
+        workDate:
+          type: string
+          format: date
+          description: The work's date in the organisation's time zone.
+        startedAt:
+          type: [string, 'null']
+          format: date-time
+        endedAt:
+          type: [string, 'null']
+          format: date-time
+        durationSeconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+        approvalStatus:
+          type: string
+          enum: [pending, approved, rejected, not_required]
+        hasConflict:
+          type: boolean
+          description: Derived on read; never stored and never a gate on approval.
+        conflicts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conflict'
+        submittedAt:
+          type: string
+          format: date-time
+        approvedAt:
+          type: [string, 'null']
+          format: date-time
+        rejectedAt:
+          type: [string, 'null']
+          format: date-time
+        reviewedBy:
+          type: [string, 'null']
+          format: uuid
+        rejectionReason:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deletedAt:
+          type: [string, 'null']
+          format: date-time
+        deletedBy:
+          type: [string, 'null']
+          format: uuid
+        deleteReason:
+          type: [string, 'null']
+    Conflict:
+      type: object
+      required: [entryId, startedAt, endedAt]
+      properties:
+        entryId:
+          type: string
+          format: uuid
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+    TimeEntryList:
+      type: object
+      required: [items, nextCursor, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimeEntry'
+        nextCursor:
+          type: [string, 'null']
+        pageSize:
+          type: integer
+    Notification:
+      type: object
+      required: [id, type, createdAt, readAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - ASSIGNMENT_REQUEST_SUBMITTED
+            - ASSIGNMENT_REQUEST_WITHDRAWN
+            - ASSIGNMENT_REQUEST_APPROVED
+            - ASSIGNMENT_REQUEST_REJECTED
+            - ASSIGNMENT_REQUEST_CANCELLED
+            - ASSIGNMENT_CREATED
+            - ASSIGNMENT_ENDED
+            - COORDINATOR_ASSIGNED
+            - COORDINATOR_REMOVED
+            - ENTRY_APPROVED
+            - ENTRY_REJECTED
+            - PROJECT_CREATION_APPROVED
+            - PROJECT_CREATION_REJECTED
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type: [string, 'null']
+          format: date-time
+        entryId:
+          type: [string, 'null']
+          format: uuid
+        projectId:
+          type: [string, 'null']
+          format: uuid
+        assignmentRequestId:
+          type: [string, 'null']
+          format: uuid
+        projectCreationRequestId:
+          type: [string, 'null']
+          format: uuid
+        message:
+          type: [string, 'null']
+          description: Human-written text only, which in the MVP means a rejection reason.
+    NotificationList:
+      type: object
+      required: [items, nextCursor, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        nextCursor:
+          type: [string, 'null']
+        pageSize:
+          type: integer
+    AuditEntry:
+      type: object
+      required: [id, at, actorId, entityType, entityId, action, requestId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        actorId:
+          type: string
+          format: uuid
+        entityType:
+          type: string
+          enum: [time_entry, project, activity, assignment, assignment_request, project_creation_request, project_coordinator, organisation, user]
+        entityId:
+          type: string
+          format: uuid
+        action:
+          type: string
+        requestId:
+          type: string
+        reason:
+          type: [string, 'null']
+        changes:
+          type: object
+          additionalProperties:
+            type: object
+            required: [before, after]
+            properties:
+              before: {}
+              after: {}
+    AuditLogList:
+      type: object
+      required: [items, nextCursor, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+        nextCursor:
+          type: [string, 'null']
+        pageSize:
+          type: integer
+    ReportRow:
+      type: object
+      required: [key, label, seconds, entryCount]
+      properties:
+        key:
+          type: [string, 'null']
+          description: A project or activity id, a volunteer id, or the week's Sunday date; null for "No project".
+        label:
+          type: string
+          description: Resolved at read time, so a rename shows up in the next report.
+        seconds:
+          type: integer
+        entryCount:
+          type: integer
+    ReportRowList:
+      type: object
+      required: [items, nextCursor, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportRow'
+        nextCursor:
+          type: [string, 'null']
+        pageSize:
+          type: integer
+    ImportReport:
+      type: object
+      required: [dryRun, rowCount, applied]
+      properties:
+        dryRun:
+          type: boolean
+        rowCount:
+          type: integer
+        applied:
+          type: boolean
+          description: False for a dry run.
+        firstWorkDate:
+          type: [string, 'null']
+          format: date
+        lastWorkDate:
+          type: [string, 'null']
+          format: date
+        sha256:
+          type: string
+          description: The file's fingerprint; re-uploading an applied file is refused.
