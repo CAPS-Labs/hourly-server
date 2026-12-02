@@ -1,0 +1,17 @@
+openapi: 3.2.1
+info:
+  title: Hourly Volunteer Management API  
+  version: 1.0.0
+  description: >
+    Business logic for managing an organization that uses volunteers, including creating, updating, and retrieving volunteer records,
+    service opportunities, and tracking volunteer hours.
+servers:
+  - url: undetermined
+    description: TBD
+license:
+  name: GPL-3.0
+  url: https://opensource.org/licenses/GPL-3.0
+contacts:
+  - name: CAPS Labs
+    url: https://github.com/CAPS-Labs
+    email: caps.labs@gmail.com

@@ -11,7 +11,7 @@ means that app; no other client is supported or designed for in the MVP.
 A volunteer submits entries from the phone; a coordinator or administrator
 reviews them according to the organisation's policy.
 
-> **Note:** this README was written by Buffy, the Codebuff coding agent, from
+> **Note:** this README was written by the Codebuff coding agent, from
 > `DESIGN_DOC.md`. A human-written README will replace it soon.
 
 ## Status: design phase
