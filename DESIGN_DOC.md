@@ -1299,7 +1299,8 @@ prefixes so the app routes before it sends; a sign-in ticket authorises a
 four-digit match code, approved by an administrator on the roll (`PATCH
 /v1/access-requests/{id}`) and collected by the phone that asked (`POST
 /v1/auth/access-requests/{id}/session`, `202` while pending, `201` with the
-session once approved, `403 SIGN_IN_CLOSED` once denied or closed); every address
+session once approved, `403 SIGN_IN_CLOSED` once denied or closed, the successful
+answer replayed for 120 seconds when the reply is lost (§16.47 rule 6)); every address
 that cannot sign in answers the same `409 SIGN_IN_UNAVAILABLE`, so the route is
 never a membership directory; device transfer through the existing self-serve
 grant comes first, and a personal grant stays the administrator's fallback; the
@@ -8046,9 +8047,11 @@ everything else is fixed by the software.
 12. **A closed join ticket and an unapproved application are husks.** A join
     ticket is deleted a day after it closed — at its expiry or its revocation,
     whichever came first — because the only thing a closed ticket could still do
-    is admit someone, and a revoked ticket that lingers is a door with the lock
-    painted on. An application neither approved nor rejected within 30 days is
-    deleted in one transaction: its session is revoked at once, so the device
+    is admit someone, or answer a retry of an admission it already made, and what
+    it holds for that retry is a session body cleared after 120 seconds (§16.46
+    rule 4); a revoked ticket that lingers is a door with the lock painted on. An
+    application neither approved nor rejected within 30 days is deleted in one
+    transaction: its session is revoked at once, so the device
     learns to re-scan rather than waiting for ever; then the refresh-token
     hashes, the session rows, the membership and the user row go, which releases
     the address for the person to register again. Neither class is configurable,
@@ -10446,9 +10449,11 @@ indistinguishable from a newcomer.
 three unauthenticated routes and renames the fourth (§16.23 rule 1: six to nine),
 renames and generalises `sign_in_requests` (§16.37; §16.36 rule 10's inventory
 unchanged), lets a grant be issued for a removed identity with redemption creating
-the membership (§16.45 rule 1), extends an address-born request's life to the
-grant's window (§16.39 rule 13), and notes the email form of a rejoin in §16.48
-rule 2. No code, action, notification type or index is added, so the counts in
+the membership (§16.45 rule 1), extends an address-born request's life, while it
+is undecided, to the grant's window (§16.39 rule 13, §16.40 rule 4), lets the
+registration's answer be replayed for 120 seconds when its reply is lost (rule 6),
+and notes the email form of a rejoin in §16.48 rule 2. No code, action,
+notification type or index is added, so the counts in
 §16.34 rule 8, §16.36 rule 10 and §16.35 stay where they were.
 
 ------------------------------------------------------------------------
