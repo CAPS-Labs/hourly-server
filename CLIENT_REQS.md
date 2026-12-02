@@ -842,3 +842,12 @@ suite:
     attempt may already have gone through and points at the coordinator rather
     than claiming a row or an approval (9.7), and still only one place has been
     consumed (§16.46 rule 4).
+45. Lose the register reply — kill the network as `POST
+    /v1/auth/access-requests/{id}/register` is sent — then restore it and resubmit
+    the same body with the same request token inside two minutes: the answer is
+    `200` with `Idempotency-Replay: true` carrying that registration's session and
+    tokens, the roll shows one person with one active membership, the device list
+    shows one session, and the phone lands in the app rather than back on the form.
+    Repeat with the retry after the window: the answer is `409 EMAIL_IN_USE`, the
+    app shows 9.5's message and points at the coordinator for a code, and the roll
+    and the device list still show one of each (§16.49 rule 6).
