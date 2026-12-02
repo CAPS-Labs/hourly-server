@@ -7381,7 +7381,7 @@ made by a migration, a console or a future route nobody has written yet.
 | `sessions` | as §16.23 sketched them | `user_id` foreign key `RESTRICT`; `revoked_at` as a tombstone; no membership check | a session outlives nothing and ends its own way; whether the membership is still active is a per-request check, not a column |
 | `enrollment_grants` | `id`, `user_id`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `consumed_at`, `attempt_count`, `redeemed_device_label`, `redeemed_issued` | unique `code_hash`; both user columns foreign key `RESTRICT`; `expires_at > created_at`; `attempt_count` between 0 and 5; `redeemed_device_label` only where `consumed_at` is set | the row is a credential in transit (§16.45, D-078), so the engine holds its shape: a hash cannot repeat, the window must run forwards, and a grant cannot claim more attempts than the five that void it. What it cannot hold — that redemption consumes the row exactly once, and that an expired grant is refused — belongs to the redeeming statement, which does both in one transaction. **Added 1 December 2026 (§16.45 rule 4):** the pair a redemption produced is kept in `redeemed_issued` beside the label that asked for it, for the 120 seconds in which a lost reply may be retried; `consumed_at` is the clock that bounds them and no index reads either column, so the inventory is unchanged |
 | `join_tickets` | `id`, `purpose`, `issued_by_user_id`, `code_hash`, `created_at`, `expires_at`, `max_uses`, `used_count`, `revoked_at` | `purpose IN ('join','sign_in')`; unique `code_hash`; `issued_by_user_id` foreign key `RESTRICT`; `expires_at > created_at`; `max_uses` between 1 and 100; `used_count` between 0 and `max_uses`; `revoked_at` only ever set forwards | the row is a door, not a credential (§16.46, D-079): a hash cannot repeat, the window must run forwards, and the counter cannot claim more admissions than the headcount. What it cannot hold — that a use is counted in the statement that mints the person — belongs to the claim transaction |
-| `access_requests` | `id`, `intent`, `ticket_id`, `user_id`, `email`, `device_label`, `request_token_hash`, `match_code`, `created_at`, `expires_at`, `decided_at`, `decided_by_user_id`, `decision` | `intent IN ('sign_in','rejoin','sign_up')`; unique `request_token_hash`; `ticket_id` and `user_id` foreign key `RESTRICT`; `decision IN ('pending','approved','denied')`; `decided_at` and `decided_by_user_id` set together; `match_code` four digits; `ticket_id` and `match_code` null together | the row is a request, not a session (§16.47, D-080; §16.49, D-082): the token names one phone, the match code names one row to a human **and exists exactly where there is a room to compare it in**, and a decision cannot be undated or attributed to nobody |
+| `access_requests` | `id`, `intent`, `ticket_id`, `user_id`, `email`, `device_label`, `request_token_hash`, `match_code`, `created_at`, `expires_at`, `decided_at`, `decided_by_user_id`, `decision`, `replayed_session`, `replayed_issued` | `intent IN ('sign_in','rejoin','sign_up')`; unique `request_token_hash`; `ticket_id` and `user_id` foreign key `RESTRICT`; `decision IN ('pending','approved','denied')`; `decided_at` and `decided_by_user_id` set together; `match_code` four digits; `ticket_id` and `match_code` null together; `replayed_session` only where `decided_at` is set | the row is a request, not a session (§16.47, D-080; §16.49, D-082): the token names one phone, the match code names one row to a human **and exists exactly where there is a room to compare it in**, and a decision cannot be undated or attributed to nobody. **Added 2 December 2026 (§16.49 rule 6):** `replayed_session` and `replayed_issued` hold the session body a completed registration produced, for the 120 seconds in which a lost reply may be retried; `decided_at` is the clock that bounds them and no index reads either column, so the inventory is unchanged |
 
 **Amended 28 November 2026 (D-082, §16.49):** `sign_in_requests` is renamed
 `access_requests`, its `intent` gains `sign_up`, and it gains `email` and
@@ -10247,7 +10247,30 @@ administrator has looked.
    so there is no second pending state and no second tap. This inverts D-079's
    order for this door and leaves the ticket door exactly as it was, because there
    the administrator has not seen the person at all before the form exists, and
-   here they have seen the address and said yes.
+   here they have seen the address and said yes. **Amended 2 December 2026 — the
+   register answer is replayed for 120 seconds.** The commit above is not an
+   acknowledgement: a reply lost after it leaves an active member with a session
+   nobody holds, the token spent, and the poll still answering `204`, so the phone
+   is shown a form it can no longer submit and the one door that ends in a session
+   ends in nothing. The failure is §16.45 rule 4's and §16.46 rule 4's, and it
+   takes the same grace: a second `POST
+   /v1/auth/access-requests/{id}/register` carrying **the same request token**,
+   arriving within 120 seconds of the commit, is not a second registration. It
+   writes no second person, no second membership and no second session, and
+   answers `200 OK` with `Idempotency-Replay: true` and **the first attempt's
+   session body** — the same session and the same tokens, through the token path
+   §16.23 rule 6 already defines. The key is the token alone, because it is the
+   artifact this door already binds to one phone for one request (the unique
+   `request_token_hash`), and `name` is a field a person may legitimately retype,
+   so no second field can make the request a different identity. The completed
+   session body is held on the row beside the decision for those 120 seconds, in
+   columns treated as a secret under the treatment §16.23 accepts for
+   `previous_issued`, and it dies with the row under rule 7's one-day sweep.
+   Outside the window the answer is `409 EMAIL_IN_USE`, which is §16.46 rule 8's
+   refusal and now true — the address has an identity, because this door created
+   it — and the way in is rule 4's grant for a member needing a device, issued by
+   the administrator who approved them. No code, action, notification type or
+   index is added, so the counts stay where they were.
 
 7. **The request lives as long as the grant it will become.** 48 hours, the
    enrollment grant's window (§16.45 rule 1), because the wait is the same wait: an

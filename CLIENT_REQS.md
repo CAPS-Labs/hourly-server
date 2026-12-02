@@ -652,7 +652,16 @@ answer for each:
   opens with the address already known to the server, and `POST
   /v1/auth/access-requests/{id}/register` submits it once, creating the person, the
   active membership and the session (9.4's fields, 9.8's waiting rules absent
-  because nothing is pending). A second submission is refused, not repeated.
+  because nothing is pending). It is submitted once, and a second submission is
+  never a second registration: a lost answer is recovered by resubmitting the same
+  body with the same request token, at the failure itself or at the next
+  foreground, and inside two minutes of the server's commit that answers `200`
+  with `Idempotency-Replay: true` carrying that registration's session and tokens
+  — the ordinary token path (5.1) and a success, which is 9.7's recovery of the
+  join door applied to this one (§16.49 rule 6). Later than the window the answer
+  is `409 EMAIL_IN_USE`, because the address it created now has an identity: 9.5's
+  message is shown, and the way in is a code from the coordinator (§16.45 rule 7),
+  never a second address and never a second request.
 - No `204` arrives and no session does either: a member needing a device or a
   returning member was approved with a **grant** (§16.45 rule 7, §16.49 rule 4),
   shown as a QR code and twelve characters on the administrator's screen. The
@@ -673,13 +682,14 @@ request and may offer the entry screen again with a new attempt, which is a new
 request and a new row. It must not hold a waiting state past `expiresAt` on its own
 clock, and must not present the expiry as a failure of theirs.
 
-9.24 **The request token has one job.** It is deleted the moment a session arrives,
-a registration completes, a denial or an expiry is read, or the person leaves the
-screen deliberately; it is never used for another request and never written to a
-log or a crash report (9.11, C4). A relaunch before any of those resumes the same
-wait. After a denial, an expiry, or a deliberate exit, a relaunch starts at the entry
-screen. After a session arrives or a registration completes, a relaunch resumes that
-session (9.17).
+9.24 **The request token has one job.** It is deleted the moment a session arrives —
+for a registration that is when the answer arrives, not when the request went out,
+because a lost answer is recovered with this token (9.21) — a denial or an expiry
+is read, or the person leaves the screen deliberately; it is never used for another
+request and never written to a log or a crash report (9.11, C4). A relaunch before
+any of those resumes the same wait. After a denial, an expiry, or a deliberate exit,
+a relaunch starts at the entry screen. After a session arrives — including on the
+replay of a lost registration answer — a relaunch resumes that session (9.17).
 
 ## C10 — Non-requirements
 
