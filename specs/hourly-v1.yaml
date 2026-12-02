@@ -21,7 +21,7 @@ paths:
     post:
       summary: Enrolls a new user using a single-use enrollment token.
       description: >
-        Enroll a new user in the system. This endpoint is used to create a new user account and generate an authentication token.
+        Redeems a single-use enrollment token for access to a session.
       requestBody:
         required: true
         content:
@@ -29,27 +29,36 @@ paths:
             schema:
               type: object
               properties:
-                username:
+                code:
                   type: string
-                  description: The desired username for the new user.
-                password:
+                  description: The single-use enrollment token.
+                deviceLabel:
                   type: string
-                  description: The desired password for the new user.
+                  description: The label for the device being registered.
               required:
-                - username
-                - password
+                - code
+                - deviceLabel
       responses:
         '201':
-          description: User enrolled successfully
+          description: Session created successfully, returns an session packet for the newly enrolled user.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  token:
-                    type: string
-                    description: The authentication token for the newly enrolled user.
+                $ref: '#/components/schemas/Session'
+        # If a second request arrives with the same code and same deviceLabel within 120 seconds of consumed_at
+        '200':
+          description: Session already created, returns the same session packet.
+          headers:
+            Idempotency-Replay:
+              description: The response is a replay of a previous request, and the session packet is the same as the one returned in the original request.
+              schema:
+                type: boolean
+                value: true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
         '400':
           description: Bad request, invalid input data.
         '409':
-          description: Conflict, username already exists.
+          description: Conflict, enrollment token already used.
