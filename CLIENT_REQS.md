@@ -855,3 +855,14 @@ suite:
     Repeat with the retry after the window: the answer is `409 EMAIL_IN_USE`, the
     app shows 9.5's message and points at the coordinator for a code, and the roll
     and the device list still show one of each (§16.49 rule 6).
+46. Lose the collected session — sign a device in through a ticket, let the
+    administrator approve it, and kill the network as `POST
+    /v1/auth/access-requests/{id}/session` answers — then restore it and resubmit
+    the same request token inside two minutes: the answer is `200` with
+    `Idempotency-Replay: true` carrying that collection's session and tokens, the
+    device list shows one session, and a sweep run at that moment leaves the
+    request row where it is. Repeat with the retry after the window: the answer
+    is `403 SIGN_IN_CLOSED`, the app returns to the entry screen with "they could
+    not let this phone in — ask for a code", and the device list still shows the
+    one session (§16.47 rule 6). Run a sweep a day after the approval and confirm
+    the row is gone (§16.40 rule 4).

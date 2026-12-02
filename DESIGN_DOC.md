@@ -8160,10 +8160,16 @@ two indexes its deletes need.
    one row per enrollment, so that class is a scan and gets no index. A
    notification is deleted when `now()` has reached
    `LEAST(read_at + interval '1 month', created_at + interval 'N months')`,
-   with the second term alone for a row never read. A request that is no
-   longer pending is deleted when `decided_at + interval 'N months'` has
-   passed, and never while `status = 'pending'`. A join ticket is deleted when it
-closed more than a day ago, at `COALESCE(revoked_at, expires_at) + interval '1
+   with the second term alone for a row never read. An access request is deleted
+   when it has been decided for a day — `decided_at + interval '1 day'`, the day
+   §16.39 rule 13 and §16.49 rule 7 both set, and not the retention window's
+   months, because the audit keeps the decision and this row is a door rather
+   than a record — and an undecided one at `expires_at`, which is 48 hours out
+   for an address-born request (§16.49 rule 7) and the ticket's own close for a
+   ticket-born one (§16.47 rule 7). Neither clause ever reaches a row whose
+   `decision` is `pending`: the column is `decision`, the one value §16.37 gives
+   the table, and there is no `status` on it to test. A join ticket is deleted when
+it closed more than a day ago, at `COALESCE(revoked_at, expires_at) + interval '1
 day'`; a pending membership is deleted when its application is 30 days old,
 taking its user row and any session still pointing at it in the same transaction
 (§16.39 rule 12). Neither class wants an index: a ticket lives an hour and an
