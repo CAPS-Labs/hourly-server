@@ -521,7 +521,9 @@ so a squatter's conflict is read rather than typed past.
 
 9.6 A `403 JOIN_CLOSED` shows "This code has closed. Ask your coordinator for a
 new one." It is a closed door, not an authentication failure, and must not be
-styled as one.
+styled as one. It is also all the app is told: a closed door says the ticket is
+shut, never that an application is behind it, so the screen adds no "we have your
+application" and no other word about a row or an approval.
 
 9.7 A `5xx`, a timeout or no network leaves the form populated and offers a retry
 with the same ticket **and the same address**. Admission may have committed without
@@ -533,10 +535,15 @@ not an error because a `201` was expected (§16.46 rule 4). Send it at once, on 
 failure itself or at the next foreground, because the window runs from the commit
 and not from the retry. The address is what makes it the same admission, so a
 retry with a typed-over address is not one and belongs to 9.5. Later than the
-window, the answer is 9.5's `409 EMAIL_IN_USE` or 9.6's closed door, and that is
-the truth: the application is already on the roll for an administrator to approve,
-and once approved the phone comes in with a code (7.14). The app says that, and
-does not invite a second address.
+window, the answer is 9.5's `409 EMAIL_IN_USE` or 9.6's closed door, and neither
+one tells the app whether the first attempt landed: a `409` says the address now
+has an identity, which may be this person's own admission and may be somebody
+else's, and a closed door says only that the ticket is shut. So the app reports
+what came back and makes no claim it cannot check — it does not say the person is
+on the roll, does not say an administrator will approve them, and does not promise
+the code of 7.14. What it can say is true either way: the attempt may already have
+gone through, and the coordinator in the room can see whether it did. It does not
+invite a second address.
 
 9.8 The Waiting screen is a real session: it survives a restart, appears in the
 device list, and refreshes on foreground. It must reach no other screen — no
@@ -822,5 +829,6 @@ suite:
     attempt's session and tokens, the roll shows one application, the ticket has
     consumed one place, and the phone lands on the Waiting screen. Repeat with the
     retry after the window: the answer is `409 EMAIL_IN_USE`, the app says the
-    application is already on the roll, and still only one place has been consumed
-    (§16.46 rule 4).
+    attempt may already have gone through and points at the coordinator rather
+    than claiming a row or an approval (9.7), and still only one place has been
+    consumed (§16.46 rule 4).
