@@ -68,7 +68,9 @@ is authoritative.
   and `projectId` is derived on read (D-070).
 - **Assignments are explicit.** No project time without one, and project-less entries
   are allowed only with a written description. An assignment's interval is two instants
-  plus the organisation-zone dates they fell on, written once: a timestamped entry must
+  plus the organisation-zone dates they fell on, written once, and its read shape carries
+  `id`, `volunteerId`, `projectId`, `startedAt`, `startsOn`, `endedAt`, `endsOn` and
+  `endedBy` (the end fields are null until it ends): a timestamped entry must
   end by the boundary instant (within D-057's five-minute tolerance) and a duration-only
   entry may use the whole boundary date (D-084). A volunteer leaves at once by their
   own act, with no approval mode, and the project's active coordinators are told;

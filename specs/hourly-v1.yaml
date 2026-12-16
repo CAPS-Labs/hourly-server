@@ -2496,14 +2496,16 @@ components:
     Assignment:
       type: object
       description: >-
-        §16.51 rule 10's read shape: `{ startedAt, startsOn, endedAt, endsOn }`, plus the `id` and
-        `projectId` its worked example carries. Open: the table also stores `volunteer_id` and `ended_by`
-        (D-084, §16.51 rule 1) and §16.56 rule 4 says `ended_by` names whoever wrote the end first, but
-        neither rule 10 nor its example puts either in the read shape, so the doc does not decide whether an
-        assignment read carries them; both are optional here rather than required.
-      required: [id, projectId, startedAt, startsOn]
+        §16.51 rule 10's read shape: all eight fields of the row — `id`, `volunteerId`, `projectId`,
+        `startedAt`, `startsOn`, `endedAt`, `endsOn` and `endedBy`. `endedAt`, `endsOn` and `endedBy` are
+        present as `null` while the assignment is active; `endedBy` names whoever wrote the end first
+        (§16.56 rule 4).
+      required: [id, volunteerId, projectId, startedAt, startsOn, endedAt, endsOn, endedBy]
       properties:
         id:
+          type: string
+          format: uuid
+        volunteerId:
           type: string
           format: uuid
         projectId:
@@ -2522,14 +2524,10 @@ components:
           type: [string, 'null']
           format: date
           description: Set exactly when `endedAt` is; the organisation-zone date the end instant fell on.
-        volunteerId:
-          type: string
-          format: uuid
-          description: Open — stored on the row, but absent from §16.51 rule 10's read shape.
         endedBy:
           type: [string, 'null']
           format: uuid
-          description: Open — stored on the row, but absent from §16.51 rule 10's read shape.
+          description: Whoever wrote the end first; null while the assignment is active (§16.56 rule 4).
     TimeEntryCreate:
       type: object
       required: [id]
