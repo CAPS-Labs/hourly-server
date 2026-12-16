@@ -328,7 +328,13 @@ paths:
         - name: requestToken
           in: query
           required: true
-          description: The token issued when the request was created; the row is found by its hash.
+          description: >-
+            The token issued when the request was created; the row is found by its hash. Open: §16.37's index
+            makes both the poll and the session collector read the row by `request_token_hash`, and
+            CLIENT_REQS 9.20 has the poll carry the token, but the doc never fixes how a GET carries it —
+            §16.23 rule 1's refusal of a query parameter, a body field and a cookie is about the session's
+            access token only. A query parameter is declared here as the placeholder; a header satisfies the
+            same text.
           schema:
             type: string
       responses:
@@ -1213,19 +1219,10 @@ paths:
       description: >-
         An administrator, or a coordinator holding an active grant on the assignment's project. Ends the assignment at
         its own instant and raises `ASSIGNMENT_ENDED` to the person removed. A second call answers `200` with the row
-        as it stands; `ended_by` names whoever wrote it first.
+        as it stands; `ended_by` names whoever wrote it first. No body is declared: §16.56 leaves open whether a
+        removal ever carries a reason and the record has no column for one, so none is accepted.
       parameters:
         - $ref: '#/components/parameters/AssignmentId'
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                reason:
-                  type: string
-                  maxLength: 500
       responses:
         '200':
           description: The assignment in its new state.
@@ -2231,7 +2228,8 @@ components:
           format: uuid
         intent:
           type: string
-          description: '`sign_in`, `rejoin` or `sign_up`; the roll also shows a member needing a device.'
+          enum: [sign_in, rejoin, sign_up]
+          description: '`sign_in`, `rejoin` or `sign_up` (§16.37); the roll also shows a member needing a device.'
         matchCode:
           type: string
           description: Four digits, shown on the person's screen and on the roll; authorises nothing.
@@ -2271,6 +2269,8 @@ components:
           format: uuid
         intent:
           type: string
+          enum: [sign_in, rejoin, sign_up]
+          description: §16.37's three intents, fixed by the act that created the row.
         email:
           type: [string, 'null']
         deviceLabel:
@@ -2278,6 +2278,9 @@ components:
         status:
           type: string
           enum: [pending, approved, denied]
+          description: >-
+            Open: the roll and §16.49 speak of a row's decision and the table names the column `decision`, but
+            the doc never gives the read shape, so `status` is the placeholder for it.
         requestedAt:
           type: string
           format: date-time
@@ -2499,36 +2502,41 @@ components:
           type: integer
     Assignment:
       type: object
-      required: [id, volunteerId, projectId, startsAt, startsOn]
+      description: >-
+        §16.51 rule 10's read shape: `{ startedAt, startsOn, endedAt, endsOn }`, plus the `id` and
+        `projectId` its worked example carries. Open: the table also stores `volunteer_id` and `ended_by`
+        (D-084, §16.51 rule 1) and §16.56 rule 4 says `ended_by` names whoever wrote the end first, but
+        neither rule 10 nor its example puts either in the read shape, so the doc does not decide whether an
+        assignment read carries them; both are optional here rather than required.
+      required: [id, projectId, startedAt, startsOn]
       properties:
         id:
-          type: string
-          format: uuid
-        volunteerId:
           type: string
           format: uuid
         projectId:
           type: string
           format: uuid
-        startsAt:
+        startedAt:
           type: string
           format: date-time
         startsOn:
           type: string
           format: date
-        endsAt:
+        endedAt:
           type: [string, 'null']
           format: date-time
         endsOn:
           type: [string, 'null']
           format: date
-          description: The organisation-zone date the end instant fell on; the inclusive date.
-        endedAt:
-          type: [string, 'null']
-          format: date-time
+          description: Set exactly when `endedAt` is; the organisation-zone date the end instant fell on.
+        volunteerId:
+          type: string
+          format: uuid
+          description: Open — stored on the row, but absent from §16.51 rule 10's read shape.
         endedBy:
           type: [string, 'null']
           format: uuid
+          description: Open — stored on the row, but absent from §16.51 rule 10's read shape.
     TimeEntryCreate:
       type: object
       required: [id]
@@ -2832,15 +2840,17 @@ components:
           type: integer
     ImportReport:
       type: object
-      required: [dryRun, rowCount, applied]
+      description: >-
+        Open: §16.42 fixes the audit row's `changes` shape — `{ kind, fileName, sha256, rowCount,
+        firstWorkDate, lastWorkDate }` (rule 8) — and the refusal body, but it never enumerates the successful
+        report's fields. Rule 3 requires the same report for a dry run and an applied file, so the body carries
+        no `dryRun` or `applied` flag. Whether it names the file (`fileName`, which the audit row records) is
+        left open, as is how a name could reach a `text/csv` body at all. The file facts it does decide are
+        `rowCount`, `firstWorkDate`, `lastWorkDate` and `sha256`.
+      required: [rowCount]
       properties:
-        dryRun:
-          type: boolean
         rowCount:
           type: integer
-        applied:
-          type: boolean
-          description: False for a dry run.
         firstWorkDate:
           type: [string, 'null']
           format: date
