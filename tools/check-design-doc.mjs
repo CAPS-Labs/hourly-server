@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs';
 
 const path = process.argv[2] ?? 'DESIGN_DOC.md';
-const doc = readFileSync(path, 'utf8');
+const doc = readFileSync(path, 'utf8').replace(/\r\n?/g, '\n');
 const lines = doc.split('\n');
 
 const problems = [];
