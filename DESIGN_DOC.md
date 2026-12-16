@@ -4513,7 +4513,7 @@ POST /v1/time-entries/6f1c9a3e-…/rejection HTTP/1.1
 Authorization: Bearer eyJhbGciOi…
 Content-Type: application/json
 
-{ "reason": "This is the same shift as entry 2b7d…, submitted separately. Please keep one." }
+{ "version": 4, "reason": "This is the same shift as entry 2b7d…, submitted separately. Please keep one." }
 ```
 
 ```json
@@ -4608,7 +4608,7 @@ of which was §15.12 item 6's, settled in §16.28 (D-061). §6.6 had already con
 |---|---|---|
 | `startedAt`, `endedAt`, `workDate`, duration | **Yes** | These are the hours; a change here changes the claim |
 | `activityId` | **Yes** | Which programme the hours are for; moving an entry to another activity moves its project, so it changes who may review and what is reported. `projectId` is derived and cannot be set on its own (§16.37 answer 5) |
-| `activityDescription` (project-less entries) | **Yes** | On a project-less entry this *is* the substance being approved; there is nothing else to review |
+| `description` (project-less entries) | **Yes** | On a project-less entry this *is* the substance being approved; there is nothing else to review |
 | `notes` | **No** | A note does not change the claim; making it material teaches reviewers to rubber-stamp |
 | `durationSeconds`, `updatedAt`, `version` | not applicable | Server-computed (D-046, D-055) |
 
@@ -4630,7 +4630,7 @@ of which was §15.12 item 6's, settled in §16.28 (D-061). §6.6 had already con
 A material correction: the end time moves by an hour, so the entry leaves the approved set.
 
 ```http
-PUT /v1/time-entries/6f1c9a3e-… HTTP/1.1
+PATCH /v1/time-entries/6f1c9a3e-… HTTP/1.1
 Authorization: Bearer eyJhbGciOi…
 Content-Type: application/json
 
@@ -5357,8 +5357,8 @@ are unchanged.
    put withdrawn work back into every screen. `GET /v1/time-entries/{id}`
    always returns it, deleted or not.
 8. **A deleted entry accepts nothing but a read.** Editing, approving,
-   rejecting, submitting or deleting it again is `409 INVALID_TRANSITION`
-   carrying `current` (D-049, D-058). No new error code: the client sees
+   rejecting or submitting it again is `409 INVALID_TRANSITION` carrying
+   `current` (D-049, D-058); repeating the delete is rule 9's `200`. No new error code: the client sees
    `deletedAt` in the copy it gets back and knows exactly why.
 9. **Repeating the delete is a decision already true.** A second identical
    request returns `200` with the entry and writes nothing — no second audit
@@ -5923,7 +5923,7 @@ nothing else.**
 8. **A refusal is `403 FORBIDDEN`, and it names the setting.**
 
    ```
-   POST /v1/time-entries/6f1c9a3e-…/edit
+   PATCH /v1/time-entries/6f1c9a3e-…
    ```
 
    ```
@@ -6670,8 +6670,7 @@ is a record and not a message that was either delivered or lost.
    removed, not marked, because a notification is the one record with no history
    anyone may read — D-052 keeps the record and D-063 marks entries, while this
    row simply goes. Repeating the delete is `204` as well, since there is
-   nothing left to report; another person's id, or one already gone, is
-   `404 NOT_FOUND`. **A bulk mark-read returns no rows**, so the client sets
+   nothing left to report; another person's id is `404 NOT_FOUND`. **A bulk mark-read returns no rows**, so the client sets
    `readAt` locally for display — it knows which ids it sent — and the server's
    value arrives on the next list fetch; read state is display state, not
    business data.
@@ -8172,8 +8171,8 @@ two indexes its deletes need.
    creation, for a ticket-born one (§16.47 rule 3) — or sooner if the ticket that
    admitted it is deleted, at which point its requests go with it. Neither clause
    ever reaches a row whose
-   `decision` is `pending`: the column is `decision`, the one value §16.37 gives
-   the table, and there is no `status` on it to test. A join ticket is deleted when
+   `status` is `pending`: the column is `status` (§16.37), and there is no
+   `decision` on it to test. A join ticket is deleted when
 it closed more than a day ago, at `COALESCE(revoked_at, expires_at) + interval '1
 day'`; a pending membership is deleted when its application is 30 days old,
 taking its user row and any session still pointing at it in the same transaction
@@ -9687,8 +9686,8 @@ the attestation the paper sign-in sheet has always used.
    caller's scope, which are indistinguishable by design (§15.8.9). There is no
    bulk approval endpoint: a partial failure would need a
    contract of its own — which of twenty succeeded, what the caller retries — and
-   twenty sequential calls already have one, each idempotent because setting
-   `active` twice is one state. An administrator's screen may offer "approve all
+   twenty sequential calls already have one: a call on a row that is no longer
+   `pending` answers `409 INVALID_TRANSITION`, and an application has one state. An administrator's screen may offer "approve all
    shown" and issue twenty requests from it.
 
 8. **The address is a claim, not a proof.** The person types it; the live unique
@@ -10385,11 +10384,9 @@ Content-Type: application/json
 
 ```json
 {
-  "request": {
-    "id": "...",
-    "requestToken": "...",
-    "expiresAt": "2026-11-30T20:30:00Z"
-  }
+  "requestId": "...",
+  "requestToken": "...",
+  "expiresAt": "2026-11-30T20:30:00Z"
 }
 ```
 

@@ -14,8 +14,9 @@ info:
 
     Every response carries `X-Request-Id`; errors use the envelope in `ErrorResponse` with a machine-readable `code`
     (§16.4). Every paginated list returns `items`, `nextCursor` and `pageSize`, and no list carries a total (§16.5).
-    Mutations return the changed resource: `201` with `Location` on create, `200` on every other write, and `204` only
-    where nothing is left to return (§16.22). A replay is `200` with `Idempotency-Replay: true`.
+    Mutations return the changed resource: `201` with `Location` on create (or `202` for an address-born access
+    request, §16.49 rule 2), `200` on every other write, and `204` only where nothing is left to return (§16.22).
+    A replay is `200` with `Idempotency-Replay: true`.
   license:
     name: GPL-3.0
     url: https://opensource.org/licenses/GPL-3.0
@@ -92,8 +93,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           description: >-
-            UNAUTHENTICATED — spent, expired or unknown grant, or a revoked session. Every authentication failure looks
-            identical (§16.23 rule 8).
+            UNAUTHENTICATED — spent, expired, unknown or voided grant. Every failure looks identical
+            (§16.23 rule 8, §16.45 rule 5).
           content:
             application/json:
               schema:
@@ -118,6 +119,9 @@ paths:
       responses:
         '200':
           description: A rotated token pair, or the same pair replayed inside the grace window.
+          headers:
+            Idempotency-Replay:
+              $ref: '#/components/headers/IdempotencyReplay'
           content:
             application/json:
               schema:
@@ -306,11 +310,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [request]
-                properties:
-                  request:
-                    $ref: '#/components/schemas/AccessRequestPoll'
+                $ref: '#/components/schemas/AccessRequestPoll'
         '400':
           $ref: '#/components/responses/BadRequest'
         '429':
@@ -647,9 +647,11 @@ paths:
       tags: [Admission and access requests]
       summary: Decides an access request on the administrator's roll.
       description: >-
-        Administrator only, one call per request. Approval of a `rejoin` request creates the membership as well;
-        approval of a sign-up authorises the registration; approval of a member needing a device issues a grant. A
-        repeat of a decision already true answers `200` with the request as it stands.
+        Administrator only, one call per request. For a ticket-born request the phone collects the session at
+        `POST /v1/auth/access-requests/{id}/session`; approving a ticket-born `rejoin` also creates the membership
+        (§16.48 rule 4). For an address-born request approval hands over a credential, never a session: `sign_up`
+        authorises the registration, `sign_in` issues an enrollment grant and `rejoin` issues a rejoin grant
+        (§16.49 rule 4). A request that is no longer `pending` answers `409 INVALID_TRANSITION`.
       parameters:
         - $ref: '#/components/parameters/AccessRequestId'
       requestBody:
@@ -823,7 +825,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: ALREADY_A_MEMBER, INVALID_TRANSITION or LAST_ADMINISTRATOR.
+          description: ALREADY_A_MEMBER or INVALID_TRANSITION.
           content:
             application/json:
               schema:
@@ -865,7 +867,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: INVALID_TRANSITION, or LAST_ADMINISTRATOR when a role change would leave none.
+          description: INVALID_TRANSITION — the membership is no longer `pending`.
           content:
             application/json:
               schema:
@@ -1461,11 +1463,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/TimeEntryId'
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema:
               type: object
+              required: [version]
               properties:
                 version:
                   type: integer
@@ -1532,12 +1535,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          description: INVALID_TRANSITION — the entry is already deleted and the request changes nothing it can.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
 
   ## Notifications
   /v1/notifications:
@@ -1623,8 +1620,8 @@ paths:
       tags: [Notifications]
       summary: Deletes one of the caller's notifications.
       description: >-
-        A hard delete: the row is removed, not marked. Repeating the delete answers `204`; another person's id, or one
-        already gone, is `404 NOT_FOUND`.
+        A hard delete: the row is removed, not marked. Repeating the delete answers `204`; another person's id is
+        `404 NOT_FOUND`.
       parameters:
         - $ref: '#/components/parameters/NotificationId'
       responses:
@@ -2061,7 +2058,7 @@ components:
           description: The opaque, single-use rotating refresh token.
     TokenPair:
       type: object
-      required: [accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt]
+      required: [accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, idleTimeoutDays, absoluteTimeoutDays]
       properties:
         accessToken:
           type: string
@@ -2081,7 +2078,7 @@ components:
           description: The instance's absolute limit.
     SessionPacket:
       type: object
-      required: [session, accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt]
+      required: [session, accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, idleTimeoutDays, absoluteTimeoutDays]
       properties:
         session:
           $ref: '#/components/schemas/Session'
@@ -2224,7 +2221,9 @@ components:
         intent:
           type: string
           enum: [sign_in, rejoin, sign_up]
-          description: '`sign_in`, `rejoin` or `sign_up` (§16.37); the roll also shows a member needing a device.'
+          description: >-
+            `sign_in` for a member needing a device, `rejoin` for a returning removed member and `sign_up` for a
+            new volunteer (§16.37, §16.49 rule 3). Present on a `rejoin` response (§16.48 rule 2).
         matchCode:
           type: string
           description: Four digits, shown on the person's screen and on the roll; authorises nothing.
@@ -2245,9 +2244,9 @@ components:
               format: date-time
     AccessRequestPoll:
       type: object
-      required: [id, requestToken, expiresAt]
+      required: [requestId, requestToken, expiresAt]
       properties:
-        id:
+        requestId:
           type: string
           format: uuid
         requestToken:
@@ -2274,8 +2273,7 @@ components:
           type: string
           enum: [pending, approved, denied]
           description: >-
-            Open: the roll and §16.49 speak of a row's decision and the table names the column `decision`, but
-            the doc never gives the read shape, so `status` is the placeholder for it.
+            The row's status (§16.37): `pending`, `approved` or `denied`.
         requestedAt:
           type: string
           format: date-time

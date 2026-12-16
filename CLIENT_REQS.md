@@ -304,7 +304,7 @@ and the screen must never report a change the server has not taken.
 7.1 Issue a grant for a member: shows the QR, the twelve characters, the expiry,
 and the person's name.
 
-7.2 List un-redeemed grants with their expiry and issuer, and cancel one.
+7.2 The issued grant shows its expiry and the person's name, and an unredeemed grant can be cancelled with `DELETE /v1/enrollment-grants/{id}`.
 
 7.3 Membership approval and grant issue are one flow for a known person: an
 administrator does not approve a membership and leave someone unable to enroll.
@@ -642,7 +642,7 @@ see whether the answer changes, and must not tell the person to try another
 address — each of those rebuilds the roster the uniform answer exists to hide.
 
 9.20 **Waiting is a poll with a floor.** `GET /v1/auth/access-requests/{id}`,
-carrying the request token as query parameter (this instance is not covered by  §16.23 rule 1), is read on foreground and no faster than every 5
+carrying the request token as query parameter (this instance is not covered by §16.23 rule 1), is read on foreground and no faster than every 5
 seconds — 9.16's rule and 9.17's floor. `202` means keep waiting and is the normal
 state: not an error, not a reason to retry faster, and not a reason to clear the
 token. A transport failure keeps the request and retries on the next foreground or
