@@ -329,12 +329,7 @@ paths:
           in: query
           required: true
           description: >-
-            The token issued when the request was created; the row is found by its hash. Open: §16.37's index
-            makes both the poll and the session collector read the row by `request_token_hash`, and
-            CLIENT_REQS 9.20 has the poll carry the token, but the doc never fixes how a GET carries it —
-            §16.23 rule 1's refusal of a query parameter, a body field and a cookie is about the session's
-            access token only. A query parameter is declared here as the placeholder; a header satisfies the
-            same text.
+            The token issued when the request was created; the row is found by its hash.
           schema:
             type: string
       responses:
