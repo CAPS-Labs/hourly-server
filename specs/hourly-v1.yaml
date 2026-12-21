@@ -12,8 +12,10 @@ info:
     `GET /v1/auth/access-requests/{id}`, `POST /v1/auth/access-requests/{id}/register` and
     `POST /v1/auth/access-requests/{id}/session` (§16.23 rule 1).
 
-    Every response carries `X-Request-Id`; errors use the envelope in `ErrorResponse` with a machine-readable `code`
-    (§16.4). Every paginated list returns `items`, `nextCursor` and `pageSize`, and no list carries a total (§16.5).
+    Every response carries `X-Request-Id` (and echoes a valid `X-Client-Request-Id`) plus `RateLimit-Limit`,
+    `RateLimit-Remaining` and `RateLimit-Reset`; a `401` carries `WWW-Authenticate: Bearer` (§16.20,
+    §16.23 rule 8). Errors use the envelope in `ErrorResponse` with a machine-readable `code` (§16.4). Every
+    paginated list returns `items`, `nextCursor` and `pageSize`, and no list carries a total (§16.5).
     Mutations return the changed resource: `201` with `Location` on create (or `202` for an address-born access
     request, §16.49 rule 2), `200` on every other write, and `204` only where nothing is left to return (§16.22).
     A replay is `200` with `Idempotency-Replay: true`.
@@ -95,10 +97,15 @@ paths:
           description: >-
             UNAUTHENTICATED — spent, expired, unknown or voided grant. Every failure looks identical
             (§16.23 rule 8, §16.45 rule 5).
+          headers:
+            WWW-Authenticate:
+              $ref: '#/components/headers/WWWAuthenticate'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '429':
           $ref: '#/components/responses/RateLimited'
   /v1/auth/refresh:
@@ -130,6 +137,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '429':
           $ref: '#/components/responses/RateLimited'
   /v1/auth/sign-in:
@@ -176,6 +185,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '429':
           $ref: '#/components/responses/RateLimited'
   /v1/auth/join:
@@ -227,6 +238,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '429':
           $ref: '#/components/responses/RateLimited'
   ## The doc names the read by the ticket's code and the revoke by the row's id. OpenAPI cannot carry
@@ -263,6 +276,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     delete:
       tags: [Admission and access requests]
       summary: Revokes a join or sign-in ticket.
@@ -281,6 +296,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/auth/access-requests:
     post:
       tags: [Admission and access requests]
@@ -313,6 +330,8 @@ paths:
                 $ref: '#/components/schemas/AccessRequestPoll'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '429':
           $ref: '#/components/responses/RateLimited'
   /v1/auth/access-requests/{id}:
@@ -345,6 +364,8 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/auth/access-requests/{id}/register:
     post:
       tags: [Admission and access requests]
@@ -405,14 +426,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/auth/access-requests/{id}/session:
     post:
       tags: [Admission and access requests]
       summary: Collects an approved sign-in request's session.
       description: >-
         Unauthenticated, and called by the phone that asked. `202` while pending, `201` with the session packet once
-        approved, `403 SIGN_IN_CLOSED` once denied, expired or swept. The token is spent by the successful answer; a
-        retry inside 120 seconds replays the same packet.
+        approved, `403 SIGN_IN_CLOSED` once denied, expired, swept, or already completed and past the 120-second
+        replay window. The token is spent by the successful answer; a retry inside 120 seconds replays the same
+        packet.
       security: []
       parameters:
         - $ref: '#/components/parameters/AccessRequestId'
@@ -448,13 +474,17 @@ paths:
         '202':
           description: Still pending.
         '403':
-          description: SIGN_IN_CLOSED — denied, expired or swept.
+          description: SIGN_IN_CLOSED — denied, expired, swept, or past the 120-second replay window after completion.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/auth/sessions:
     get:
       tags: [Auth and sessions]
@@ -476,6 +506,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/auth/sessions/{id}:
     delete:
       tags: [Auth and sessions]
@@ -492,6 +524,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   ## Enrollment grants
   /v1/enrollment-grants:
@@ -536,11 +570,17 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: INVALID_TRANSITION — the user has no membership here, or a `pending` one.
+          description: >-
+            INVALID_TRANSITION — the user has no membership here, or one that is not `active` or `removed`
+            (including `pending` or `inactive`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/enrollment-grants/{id}:
     delete:
       tags: [Enrollment grants]
@@ -565,6 +605,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/me/enrollment-grants:
     post:
       tags: [Enrollment grants]
@@ -612,7 +654,9 @@ paths:
                 purpose:
                   type: string
                   enum: [join, sign_in]
-                  default: join
+                  description: >-
+                    Open: §16.47 rule 1 fixes `purpose` as `join` or `sign_in`, but does not decide whether
+                    the field may be omitted or what default applies.
                 maxUses:
                   type: integer
                   minimum: 1
@@ -642,6 +686,10 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/access-requests/{id}:
     patch:
       tags: [Admission and access requests]
@@ -686,6 +734,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   ## Me
   /v1/me:
@@ -694,7 +746,8 @@ paths:
       summary: Reads the caller's own profile and membership.
       description: >-
         Answers for a `pending` membership as well, which is how a newly registered person learns that approval is
-        what they are waiting for. Every other authenticated route answers `403 MEMBERSHIP_PENDING` until then.
+        what they are waiting for. Every other authenticated route except the session routes answers
+        `403 MEMBERSHIP_PENDING` until then.
       responses:
         '200':
           description: The caller.
@@ -704,6 +757,8 @@ paths:
                 $ref: '#/components/schemas/Me'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     patch:
       tags: [Me]
       summary: Edits the caller's display name and address.
@@ -717,6 +772,7 @@ paths:
           application/json:
             schema:
               type: object
+              required: [displayName, email]
               properties:
                 displayName:
                   type: string
@@ -737,20 +793,28 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           description: EMAIL_IN_USE — a live account holds the address.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/me/counts:
     get:
       tags: [Me]
       summary: Reads the caller's badge counts.
       description: >-
-        Three integers for a volunteer, four for an administrator while `projectCreationRequiresApproval` is on. A key
-        is absent rather than zero when the caller has no such queue. `computedAt` says when the figures were true,
-        and no count gates an act.
+        Caller-scoped badge counts. `unreadNotifications` is always present. The other keys are present only when
+        the caller has that queue: `pendingApprovals`, `pendingAssignmentRequests`, and the administrator-only
+        `pendingProjectCreationRequests`, which is present only while `projectCreationRequiresApproval` is on
+        (§16.43, §16.58). Absence means there is no such queue, not zero. `computedAt` says when the figures were
+        true, and no count gates an act.
       responses:
         '200':
           description: One snapshot of the caller's badges.
@@ -760,6 +824,10 @@ paths:
                 $ref: '#/components/schemas/MeCounts'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/me/export:
     get:
       tags: [Me]
@@ -782,6 +850,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   ## Memberships
   /v1/memberships:
     post:
@@ -830,6 +900,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/memberships/{id}:
     patch:
       tags: [Memberships]
@@ -872,6 +946,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     delete:
       tags: [Memberships]
       summary: Rejects a pending membership.
@@ -896,6 +974,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/memberships/{id}/removal:
     post:
       tags: [Memberships]
@@ -916,7 +996,6 @@ paths:
               properties:
                 reason:
                   type: string
-                  maxLength: 500
       responses:
         '200':
           description: The membership in its new state.
@@ -938,6 +1017,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   ## Projects
   /v1/projects:
@@ -956,6 +1039,10 @@ paths:
           application/json:
             schema:
               type: object
+              description: >-
+                Open: §16.16 and §16.22 rule 4 say client-created records, including projects, carry a
+                client-supplied `id` and replay on conflict; §16.57 rule 2 describes this body as `{ "name": … }`
+                and does not mention an `id`. The conflict is not settled.
               required: [name]
               properties:
                 name:
@@ -981,6 +1068,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/projects/{id}/archival-impact:
     get:
       tags: [Projects]
@@ -1003,6 +1094,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   ## Project creation requests
   /v1/project-creation-requests:
@@ -1052,11 +1145,15 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
-          description: FORBIDDEN — an administrator, or the setting is off so creation is direct.
+          description: FORBIDDEN — an administrator, or the setting is off so creation is direct; `details.setting` names `projectCreationRequiresApproval`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     get:
       tags: [Project creation requests]
       summary: Lists project-creation requests.
@@ -1083,17 +1180,19 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
-          description: FORBIDDEN — the setting is off.
+          description: FORBIDDEN — the setting is off; `details.setting` names `projectCreationRequiresApproval`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/project-creation-requests/{id}/approval:
     post:
       tags: [Project creation requests]
       summary: Approves a project-creation request.
       description: >-
-        Administrator only. One transaction writes the project (`active`, `created_by` the requester), the requester's
+        Administrator only. One transaction writes the project (`active`, created by the requester), the requester's
         coordinator grant, the request's decision, the requester's notification and two audit rows under one
         `requestId`. The approver does not rewrite the name.
       parameters:
@@ -1112,11 +1211,13 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: INVALID_TRANSITION — the request is no longer `pending`.
+          description: INVALID_TRANSITION — the request is no longer `pending`; `details` carries `from`, `to` and `allowedFrom`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/project-creation-requests/{id}/rejection:
     post:
       tags: [Project creation requests]
@@ -1135,7 +1236,6 @@ paths:
               properties:
                 reason:
                   type: string
-                  maxLength: 500
       responses:
         '200':
           description: The request in its new state.
@@ -1152,11 +1252,15 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: INVALID_TRANSITION — the request is no longer `pending`.
+          description: INVALID_TRANSITION — the request is no longer `pending`; `details` carries `from`, `to` and `allowedFrom`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/project-creation-requests/{id}/withdrawal:
     post:
       tags: [Project creation requests]
@@ -1181,11 +1285,13 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: INVALID_TRANSITION — the request is no longer `pending`.
+          description: INVALID_TRANSITION — the request is no longer `pending`; `details` carries `from`, `to` and `allowedFrom`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   ## Assignments
   /v1/assignments/{id}/departure:
@@ -1195,7 +1301,9 @@ paths:
       description: >-
         The caller is the assignment's own volunteer, and there is no body. Ends the assignment at the instant the act
         is accepted. An assignment that is not the caller's own answers `404 NOT_FOUND`, like any addressed object
-        outside scope. Ending an ended assignment answers `200` with the row as it stands.
+        outside scope. Ending an ended assignment answers `200` with the row as it stands. The act inserts one
+        `ASSIGNMENT_ENDED` notification for each active grant holder on the assignment's project, excluding the
+        actor and writing none when there is no active grant (§16.56 rule 6).
       parameters:
         - $ref: '#/components/parameters/AssignmentId'
       responses:
@@ -1207,8 +1315,12 @@ paths:
                 $ref: '#/components/schemas/Assignment'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/assignments/{id}/removal:
     post:
       tags: [Assignments]
@@ -1216,7 +1328,7 @@ paths:
       description: >-
         An administrator, or a coordinator holding an active grant on the assignment's project. Ends the assignment at
         its own instant and raises `ASSIGNMENT_ENDED` to the person removed. A second call answers `200` with the row
-        as it stands; `ended_by` names whoever wrote it first. No body is declared: §16.56 leaves open whether a
+        as it stands; `endedBy` names whoever wrote it first. No body is declared: §16.56 leaves open whether a
         removal ever carries a reason and the record has no column for one, so none is accepted.
       parameters:
         - $ref: '#/components/parameters/AssignmentId'
@@ -1235,6 +1347,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   ## Time entries
   /v1/time-entries:
@@ -1245,7 +1359,7 @@ paths:
         The entry's owner only. The client mints the `id`, and the primary key is the idempotency key: the first
         application is `201` with `Location`, every later attempt is `200` with `Idempotency-Replay: true` and the same
         body shape whatever the body said. A timestamped entry carries `startedAt` and `endedAt`; a duration-only entry
-        carries `workDate` and `durationMinutes`. A project-less entry carries `description` in place of `activityId`.
+        carries `workDate` and `durationMinutes`. Exactly one of `activityId` or `description` is required.
         Between 60 seconds and 24 hours.
       requestBody:
         required: true
@@ -1282,6 +1396,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           description: DATE_NOT_ELIGIBLE — the work date is not covered by an assignment on that project.
           content:
@@ -1290,13 +1406,17 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     get:
       tags: [Time entries]
       summary: Lists time entries.
       description: >-
-        Ordered by work time, newest first, with the row `id` ending the order. A caller sees their own entries; a
-        coordinator sees the projects they hold an active grant on; an administrator sees the instance. Deleted entries
-        are excluded unless `deleted=true` is sent. A filter value outside the caller's scope is `403 FORBIDDEN`.
+        Ordered by the stored local work-time anchor, newest first, then `id` descending (§16.3). A caller sees their
+        own entries; a coordinator sees the projects they hold an active grant on; an administrator sees the instance.
+        Deleted entries are excluded unless `deleted=true` is sent. A filter value outside the caller's scope is
+        `403 FORBIDDEN`. Open: §15.8.3 requires submission-time range filters, but the design doc does not name the
+        parameters or their bounds.
       parameters:
         - name: volunteerId
           in: query
@@ -1354,6 +1474,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/time-entries/{id}:
     get:
       tags: [Time entries]
@@ -1370,16 +1492,20 @@ paths:
                 $ref: '#/components/schemas/TimeEntry'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     patch:
       tags: [Time entries]
       summary: Edits a time entry.
       description: >-
         Carries the `version` the editor read. A stale write is `409 VERSION_MISMATCH` with `currentVersion`,
-        `updatedAt`, `changedFields` and the whole `current` resource, which the person re-applies by hand. A material
-        edit returns an `approved` entry to `pending`; a `notes`-only edit does not. A deleted entry accepts nothing
-        but a read.
+        `updatedAt` and the whole `current` resource, plus `changedFields` when history allows (§16.28 rule 4); the
+        person re-applies by hand. A material edit returns an `approved` entry to `pending`; a `notes`-only edit does
+        not. A deleted entry accepts nothing but a read.
       parameters:
         - $ref: '#/components/parameters/TimeEntryId'
       requestBody:
@@ -1409,14 +1535,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/time-entries/{id}/approval:
     post:
       tags: [Time entries]
       summary: Approves a pending entry.
       description: >-
-        A coordinator granted on the entry's project, or an administrator; an owner may not approve their own entry
-        unless they are an administrator. Approving an approved entry answers `200` with the current state and writes
-        nothing.
+        A coordinator holding an active grant on the entry's project, or an administrator; an owner may not approve
+        their own entry unless they are an administrator. Project-less entries are administrator-only (§16.18).
+        Approving an approved entry answers `200` with the current state and writes nothing.
       parameters:
         - $ref: '#/components/parameters/TimeEntryId'
       requestBody:
@@ -1453,13 +1583,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/time-entries/{id}/rejection:
     post:
       tags: [Time entries]
       summary: Rejects a pending entry.
       description: >-
-        Same authority as approval. The reason is optional, travels into the volunteer's notification when supplied,
-        and survives a resubmission so the volunteer can still see why the entry came back.
+        Same authority as approval, including active grant and project-less entries being administrator-only
+        (§16.18). The reason is optional, travels into the volunteer's notification when supplied, and survives a
+        resubmission so the volunteer can still see why the entry came back. Rejecting a rejected entry answers `200`
+        with the current state and writes nothing.
       parameters:
         - $ref: '#/components/parameters/TimeEntryId'
       requestBody:
@@ -1475,7 +1611,6 @@ paths:
                   minimum: 1
                 reason:
                   type: string
-                  maxLength: 500
       responses:
         '200':
           description: The entry in its new state.
@@ -1492,20 +1627,25 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: VERSION_MISMATCH or INVALID_TRANSITION.
+          description: VERSION_MISMATCH, or INVALID_TRANSITION with `details.from`, `details.to` and `details.allowedFrom`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/time-entries/{id}/delete:
     post:
       tags: [Time entries]
       summary: Marks an entry deleted.
       description: >-
-        The author, the project's coordinator while `coordinatorsMayEditOrDeleteEntries` is on, or an administrator.
-        Sets `deletedAt`, `deletedBy` and a required `deleteReason`; `approvalStatus` is untouched, and nothing restores
-        the row. Answers `200` with the entry, not `204`, because a representation is left. A second delete answers
-        `200` with the entry and writes nothing.
+        The author, a coordinator holding an active grant on the entry's project while
+        `coordinatorsMayEditOrDeleteEntries` is on, or an administrator. Project-less entries are administrator-only
+        (§16.18). Sets `deletedAt`, `deletedBy` and a required `deleteReason`; `approvalStatus` is untouched, and
+        nothing restores the row. Answers `200` with the entry, not `204`, because a representation is left. A second
+        delete answers `200` with the entry and writes nothing.
       parameters:
         - $ref: '#/components/parameters/TimeEntryId'
       requestBody:
@@ -1535,6 +1675,10 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   ## Notifications
   /v1/notifications:
@@ -1543,7 +1687,8 @@ paths:
       summary: Lists the caller's notifications.
       description: >-
         The caller's own mailbox, `createdAt` descending then `id` descending. No route accepts a user id and there is
-        no administrator view.
+        no administrator view. Open: §16.35 leaves open whether `since` and `until` bound `createdAt` or `readAt`, and
+        whether the bounds are inclusive.
       parameters:
         - name: unreadOnly
           in: query
@@ -1572,6 +1717,10 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/notifications/read:
     post:
       tags: [Notifications]
@@ -1596,6 +1745,7 @@ paths:
                     format: uuid
                 all:
                   type: boolean
+                  const: true
               oneOf:
                 - required: [ids]
                 - required: [all]
@@ -1615,6 +1765,12 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/notifications/{id}:
     delete:
       tags: [Notifications]
@@ -1629,8 +1785,12 @@ paths:
           description: The row is gone; nothing is returned.
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   ## System: feed, audit, reports, import
   /v1/sync:
@@ -1656,16 +1816,22 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/audit-log:
     get:
       tags: [System]
       summary: Reads the audit trail.
       description: >-
-        One insert-only row per accepted write, in the write's own transaction. Read scope mirrors the entity's read
-        scope: a volunteer sees rows about their own entries and membership, a coordinator sees rows for their
-        projects, an administrator sees the instance. `user` and `project_coordinator` rows for other people are
-        administrator-only. Ordered `at` descending then `id` descending. Reads, refusals and replays leave no row;
-        the report CSV export is the one read that writes one.
+        One insert-only row per accepted write, in the write's own transaction, except an import (one batch row) and
+        the installation bootstrap (no row, §16.34 rule 1). Read scope mirrors the entity's read scope: a volunteer
+        sees rows about their own entries and membership; a coordinator sees rows for projects they hold an active
+        grant on; an administrator sees the instance. `user` rows and `project_coordinator` rows for other people are
+        administrator-only, except a coordinator sees grants on their own projects (§16.34 rule 5). Ordered `at`
+        descending then `id` descending. Reads, refusals and replays leave no row; the report CSV export is the one
+        read that writes one.
       parameters:
         - name: entityType
           in: query
@@ -1734,6 +1900,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/reports/hours:
     get:
       tags: [System]
@@ -1743,8 +1911,11 @@ paths:
         time from `workDate` in the organisation's zone, and weeks start on Sunday. A row is
         `{ key, label, seconds, entryCount }`. Ordered by `seconds` descending then `key` ascending, in the ordinary
         list envelope with no total. `format=csv` is the same read serialised as a file: administrator only, streamed,
-        at most 100,000 rows, and it writes one `export` audit row before the first byte. A range over 366 days is
-        `400 VALIDATION_FAILED`.
+        at most 100,000 rows, aborted if still running at 60 seconds, and it writes one `export` audit row before the
+        first byte. The CSV has a header and one row per counted entry, with columns `workDate`, `memberName`,
+        `memberId`, `project`, `activity`, `startedAt`, `durationSeconds`, `hours`, `approvalStatus`; it is UTF-8,
+        RFC 4180, with `hours` as seconds divided by 3600 to two decimals rounded half-up (§16.41 rule 4). A range
+        over 366 days is `400 VALIDATION_FAILED`.
       parameters:
         - name: from
           in: query
@@ -1786,6 +1957,9 @@ paths:
       responses:
         '200':
           description: The grouped rows, or the CSV file.
+          headers:
+            Content-Disposition:
+              $ref: '#/components/headers/ContentDisposition'
           content:
             application/json:
               schema:
@@ -1804,22 +1978,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '413':
-          description: EXPORT_TOO_LARGE — more than 100,000 rows; `details` carries the count and the limit.
+          description: EXPORT_TOO_LARGE — more than 100,000 rows; `details` carries `rowCount` and `limit`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/imports:
     post:
       tags: [System]
       summary: Imports a CSV of time entries.
       description: >-
-        Administrator only. The file carries the nine columns `memberEmail`, `workDate`, `startedAt`,
-        `durationSeconds`, `project`, `activity`, `description`, `approvalStatus`, `notes`; every row is checked by the
-        rules `POST /v1/time-entries` applies, and the whole file applies or none of it does. Only `approved` and
-        `not_required` history imports. Re-uploading an applied file is `409 IMPORT_ALREADY_APPLIED`. Over 10,000
-        rows or 1 MiB is `413 IMPORT_TOO_LARGE` before the file is parsed. `?dryRun=true` returns the same report,
-        writes nothing and leaves no audit row. An applied import leaves one `import` audit row for the file.
+        Administrator only. The CSV is RFC 4180, UTF-8, with an exact header carrying the nine columns
+        `memberEmail`, `workDate`, `startedAt`, `durationSeconds`, `project`, `activity`, `description`,
+        `approvalStatus`, `notes`, in any order (§16.42 rule 2). Every row is checked by the rules
+        `POST /v1/time-entries` applies, and the whole file applies or none of it does. Only `approved` and
+        `not_required` history imports. Re-uploading an applied file is `409 IMPORT_ALREADY_APPLIED` naming when it
+        was applied. Over 10,000 rows, 1 MiB or 60 seconds is `413 IMPORT_TOO_LARGE` before the file is parsed.
+        `?dryRun=true` returns the same report, writes nothing and leaves no audit row. An applied import leaves one
+        `import` audit row for the file.
       parameters:
         - name: dryRun
           in: query
@@ -1852,17 +2030,19 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
-          description: IMPORT_ALREADY_APPLIED — this file's fingerprint has been applied before.
+          description: IMPORT_ALREADY_APPLIED — this file's fingerprint has been applied before; the message names when it was applied.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '413':
-          description: IMPORT_TOO_LARGE — over 10,000 rows or 1 MiB.
+          description: IMPORT_TOO_LARGE — over 10,000 rows, 1 MiB or 60 seconds.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 components:
   securitySchemes:
     bearerAuth:
@@ -1970,46 +2150,151 @@ components:
       description: Seconds to wait before retrying.
       schema:
         type: integer
+    WWWAuthenticate:
+      description: Always `Bearer` on a `401` response (§16.23 rule 8).
+      schema:
+        type: string
+        const: Bearer
+    XRequestId:
+      description: Server-minted UUIDv7, present on every response (§16.20 rule 1).
+      schema:
+        type: string
+        format: uuid
+    XClientRequestId:
+      description: Echoes a valid caller-supplied reference; dropped silently when invalid (§16.20 rule 3).
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9._:-]{1,64}$'
+    RateLimitLimit:
+      description: Bucket capacity (§16.20 rule 7).
+      schema:
+        type: integer
+    RateLimitRemaining:
+      description: Tokens left, floored at zero (§16.20 rule 7).
+      schema:
+        type: integer
+    RateLimitReset:
+      description: Seconds until at least one token is available again (§16.20 rule 7).
+      schema:
+        type: integer
+    ContentDisposition:
+      description: Present on a CSV report; `attachment; filename="hours-<from>-<to>.csv"` (§16.41).
+      schema:
+        type: string
   responses:
     BadRequest:
       description: >-
         VALIDATION_FAILED with field codes in `details.errors[]`, INVALID_CURSOR, CURSOR_QUERY_MISMATCH or
         MALFORMED_REQUEST.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+        X-Client-Request-Id:
+          $ref: '#/components/headers/XClientRequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     Unauthenticated:
-      description: UNAUTHENTICATED — missing, malformed or expired credentials, or a revoked or ended session.
+      description: >-
+        UNAUTHENTICATED — missing, malformed or expired credentials, a revoked or ended session, or a reused
+        refresh token. Carries `WWW-Authenticate: Bearer` (§16.23 rule 8).
+      headers:
+        WWW-Authenticate:
+          $ref: '#/components/headers/WWWAuthenticate'
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+        X-Client-Request-Id:
+          $ref: '#/components/headers/XClientRequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     Forbidden:
       description: >-
-        FORBIDDEN with field codes, MEMBERSHIP_PENDING, JOIN_CLOSED or SIGN_IN_CLOSED — authenticated, but not
-        permitted, or a supplied filter value lies outside the caller's scope.
+        FORBIDDEN with field codes or `details.setting`, MEMBERSHIP_PENDING (with the organisation's name in
+        `details`), JOIN_CLOSED or SIGN_IN_CLOSED — authenticated, but not permitted, or a supplied filter value
+        lies outside the caller's scope.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+        X-Client-Request-Id:
+          $ref: '#/components/headers/XClientRequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     NotFound:
       description: NOT_FOUND — the addressed resource is absent or outside scope, identically either way.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+        X-Client-Request-Id:
+          $ref: '#/components/headers/XClientRequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     PayloadTooLarge:
-      description: PAYLOAD_TOO_LARGE — the body is over the 1 MiB cap and is refused before it is parsed.
+      description: >-
+        PAYLOAD_TOO_LARGE — the body is over the 1 MiB cap and is refused before it is parsed; `details.limitBytes`
+        carries the cap (§16.20 rule 9).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+        X-Client-Request-Id:
+          $ref: '#/components/headers/XClientRequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     RateLimited:
-      description: RATE_LIMITED — the token bucket is exhausted.
+      description: >-
+        RATE_LIMITED — the token bucket is exhausted; `Retry-After` and `details.retryAfterSeconds` carry the same
+        wait in seconds (§16.20 rule 8).
       headers:
         Retry-After:
           $ref: '#/components/headers/RetryAfter'
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+        X-Client-Request-Id:
+          $ref: '#/components/headers/XClientRequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
       content:
         application/json:
           schema:
@@ -2037,8 +2322,14 @@ components:
               type: object
               additionalProperties: true
               description: >-
-                Optional. For validation failures it carries `errors[]`, one level deep, each entry exactly
-                `{path, code, message}`. `VERSION_MISMATCH` carries `changedFields` and `current`.
+                Optional. Shapes vary by error `code`, never by endpoint (§16.4). Validation failures carry
+                `errors[]`, one level deep, each entry exactly `{path, code, message}`, capped at 100 with
+                `truncated: true` when more were found. `VERSION_MISMATCH` carries `currentVersion`, `updatedAt`
+                and `current`; entries may add `changedFields`, which may be absent (§16.28 rule 4).
+                `INVALID_TRANSITION` carries `from`, `to` and `allowedFrom`. `RATE_LIMITED` carries
+                `retryAfterSeconds`; `PAYLOAD_TOO_LARGE` carries `limitBytes`; `EXPORT_TOO_LARGE` carries
+                `rowCount` and `limit`. `FORBIDDEN` may carry `setting`; `MEMBERSHIP_PENDING` carries the
+                organisation's name.
     EnrollRequest:
       type: object
       required: [code, deviceLabel]
@@ -2220,10 +2511,10 @@ components:
           format: uuid
         intent:
           type: string
-          enum: [sign_in, rejoin, sign_up]
+          enum: [sign_in, rejoin]
           description: >-
-            `sign_in` for a member needing a device, `rejoin` for a returning removed member and `sign_up` for a
-            new volunteer (§16.37, §16.49 rule 3). Present on a `rejoin` response (§16.48 rule 2).
+            `sign_in` for an existing member needing a device, or `rejoin` for a returning removed member
+            (§16.48 rule 2). Present on a `rejoin` response; absent otherwise.
         matchCode:
           type: string
           description: Four digits, shown on the person's screen and on the roll; authorises nothing.
@@ -2235,6 +2526,7 @@ components:
         previousMembership:
           type: object
           description: Present on a `rejoin` request.
+          required: [role, removedAt]
           properties:
             role:
               type: string
@@ -2256,7 +2548,7 @@ components:
           format: date-time
     AccessRequest:
       type: object
-      required: [id, intent, status, requestedAt]
+      required: [id, intent, email, deviceLabel, status, requestedAt, decidedAt, decidedBy, expiresAt, matchCode]
       properties:
         id:
           type: string
@@ -2266,9 +2558,10 @@ components:
           enum: [sign_in, rejoin, sign_up]
           description: §16.37's three intents, fixed by the act that created the row.
         email:
-          type: [string, 'null']
+          type: string
+          format: email
         deviceLabel:
-          type: [string, 'null']
+          type: string
         status:
           type: string
           enum: [pending, approved, denied]
@@ -2286,6 +2579,9 @@ components:
         expiresAt:
           type: string
           format: date-time
+        matchCode:
+          type: [string, 'null']
+          description: Four digits on a ticket-born request; null on an address-born request (§16.49 rule 3).
         previousMembership:
           type: [object, 'null']
           properties:
@@ -2295,6 +2591,7 @@ components:
             removedAt:
               type: string
               format: date-time
+          required: [role, removedAt]
     Me:
       type: object
       required: [id, displayName, email, role, status, joinedAt]
@@ -2318,7 +2615,7 @@ components:
           format: date-time
     MeCounts:
       type: object
-      required: [computedAt]
+      required: [unreadNotifications, computedAt]
       properties:
         unreadNotifications:
           type: integer
@@ -2394,7 +2691,7 @@ components:
             $ref: '#/components/schemas/Notification'
     Membership:
       type: object
-      required: [id, userId, role, status, joinedAt]
+      required: [id, userId, role, status, joinedAt, removedAt]
       properties:
         id:
           type: string
@@ -2402,8 +2699,6 @@ components:
         userId:
           type: string
           format: uuid
-        displayName:
-          type: string
         role:
           type: string
           enum: [volunteer, administrator]
@@ -2425,12 +2720,6 @@ components:
           format: uuid
         name:
           type: string
-        createdBy:
-          type: string
-          format: uuid
-        createdAt:
-          type: string
-          format: date-time
         archivedAt:
           type: [string, 'null']
           format: date-time
@@ -2455,7 +2744,7 @@ components:
           description: Advisory — the counts may move between this read and the act.
     ProjectCreationRequest:
       type: object
-      required: [id, name, status, requestedBy, requestedAt]
+      required: [id, name, status, requestedBy, requestedAt, decidedAt, decidedBy, projectId]
       properties:
         id:
           type: string
@@ -2533,7 +2822,7 @@ components:
       required: [id]
       description: >-
         A timestamped entry carries `startedAt` and `endedAt`; a duration-only entry carries `workDate` and
-        `durationMinutes`. An entry with no `activityId` must carry `description`.
+        `durationMinutes`. Exactly one of `activityId` or `description` is required.
       properties:
         id:
           type: string
@@ -2544,7 +2833,6 @@ components:
           format: uuid
         description:
           type: string
-          maxLength: 500
           description: Required in place of an activity on a project-less entry.
         startedAt:
           type: string
@@ -2561,7 +2849,8 @@ components:
           maximum: 1440
         notes:
           type: string
-          maxLength: 1000
+          description: >-
+            Open: the design doc fixes no maximum length for notes (§16.42 left open).
     TimeEntryUpdate:
       type: object
       required: [version]
@@ -2575,7 +2864,6 @@ components:
           format: uuid
         description:
           type: string
-          maxLength: 500
         startedAt:
           type: string
           format: date-time
@@ -2591,13 +2879,15 @@ components:
           maximum: 1440
         notes:
           type: string
-          maxLength: 1000
+          description: >-
+            Open: the design doc fixes no maximum length for notes (§16.42 left open).
     TimeEntry:
       type: object
       required:
         - id
         - version
         - volunteerId
+        - projectId
         - workDate
         - durationSeconds
         - approvalStatus
@@ -2605,6 +2895,9 @@ components:
         - conflicts
         - submittedAt
         - updatedAt
+        - deletedAt
+        - deletedBy
+        - deleteReason
       properties:
         id:
           type: string
@@ -2663,9 +2956,6 @@ components:
           format: uuid
         rejectionReason:
           type: [string, 'null']
-        createdAt:
-          type: string
-          format: date-time
         updatedAt:
           type: string
           format: date-time
@@ -2760,7 +3050,7 @@ components:
           type: integer
     AuditEntry:
       type: object
-      required: [id, at, actorId, entityType, entityId, action, requestId]
+      required: [id, at, actorId, entityType, entityId, action, requestId, changes]
       properties:
         id:
           type: string
@@ -2779,6 +3069,27 @@ components:
           format: uuid
         action:
           type: string
+          enum:
+            - created
+            - updated
+            - deleted
+            - submitted
+            - approved
+            - rejected
+            - restored
+            - archived
+            - granted
+            - revoked
+            - erased
+            - export
+            - import
+            - enrollment_issued
+            - enrolled
+            - join_ticket_opened
+            - join_ticket_revoked
+            - self_registered
+            - sign_in_requested
+            - signed_in
         requestId:
           type: string
         reason:
@@ -2836,8 +3147,7 @@ components:
         firstWorkDate, lastWorkDate }` (rule 8) — and the refusal body, but it never enumerates the successful
         report's fields. Rule 3 requires the same report for a dry run and an applied file, so the body carries
         no `dryRun` or `applied` flag. Whether it names the file (`fileName`, which the audit row records) is
-        left open, as is how a name could reach a `text/csv` body at all. The file facts it does decide are
-        `rowCount`, `firstWorkDate`, `lastWorkDate` and `sha256`.
+        left open. The file facts it does decide are `rowCount`, `firstWorkDate`, `lastWorkDate` and `sha256`.
       required: [rowCount]
       properties:
         rowCount:
