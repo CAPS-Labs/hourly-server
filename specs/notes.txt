@@ -1,0 +1,1 @@
+spec line 236: For security reasons, should the server tell the client that the email is already in use?
