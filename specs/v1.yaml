@@ -355,7 +355,7 @@ paths:
         '202':
           description: Undecided.
         '204':
-          description: Decided in the person's favour; the form or the code follows.
+          description: SIGN_IN_APPROVED — decided in the person's favour; the form or the code follows.
         '403':
           description: SIGN_IN_CLOSED — denied, expired or swept with its ticket.
           content:
