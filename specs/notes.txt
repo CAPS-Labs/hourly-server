@@ -2,3 +2,4 @@ Line 236: For security reasons, should the server tell the client that the email
 Line 245-47: explain what this means
 Line 285: would it make more sense to use the code OR the id as the identifier in both cases?
 Line 369: Does this route (/v1/auth/access-requests/{id}/register) need to exist, or is there a simpler way to register an approved registration?
+Line 645: Why are there two purposes for the join-ticket route? Shouldn't join tickets only accept join and not sign in?
